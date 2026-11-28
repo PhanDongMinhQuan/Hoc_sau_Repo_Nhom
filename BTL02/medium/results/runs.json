@@ -1,0 +1,15 @@
+[
+  {
+    "run": "M_38",
+    "config": "M",
+    "seed": 38,
+    "depth": 3,
+    "flip": false,
+    "epoch": 11,
+    "val_acc": 0.5385901365282808,
+    "val_f1": 0.4601274707191595,
+    "parameters": 2485463,
+    "seconds": 677.9380789999996,
+    "epochs": 12
+  }
+]

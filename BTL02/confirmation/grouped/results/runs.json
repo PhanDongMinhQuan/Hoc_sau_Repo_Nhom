@@ -1,0 +1,28 @@
+[
+  {
+    "run": "C_38",
+    "config": "C",
+    "seed": 38,
+    "depth": 3,
+    "flip": false,
+    "epoch": 12,
+    "val_acc": 0.5159732540861813,
+    "val_f1": 0.4385599448606116,
+    "parameters": 61015,
+    "seconds": 36.74933890000011,
+    "epochs": 12
+  },
+  {
+    "run": "F_38",
+    "config": "F",
+    "seed": 38,
+    "depth": 3,
+    "flip": false,
+    "epoch": 10,
+    "val_acc": 0.5081723625557206,
+    "val_f1": 0.4684816861273709,
+    "parameters": 61015,
+    "seconds": 38.28342320000047,
+    "epochs": 12
+  }
+]

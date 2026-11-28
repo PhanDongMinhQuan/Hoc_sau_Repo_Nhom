@@ -1,0 +1,36 @@
+{
+  "counts": {
+    "train": [
+      3020,
+      280,
+      3037,
+      5624,
+      3741,
+      1968,
+      3858
+    ],
+    "validation": [
+      378,
+      35,
+      380,
+      703,
+      468,
+      246,
+      482
+    ],
+    "holdout": [
+      378,
+      35,
+      380,
+      703,
+      468,
+      246,
+      482
+    ]
+  },
+  "excluded_rows": {
+    "redundant_copy": 1021,
+    "in_official_evaluation": 703,
+    "ambiguous_label": 73
+  }
+}

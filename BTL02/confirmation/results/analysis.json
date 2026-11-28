@@ -1,0 +1,28 @@
+{
+  "new_seed_mean_delta": -0.006422107358680633,
+  "new_seed_wins_J": 0,
+  "paired_delta_sd": 0.008319417525657504,
+  "two_sided_sign_p": 1.0,
+  "grouped_delta": [
+    -0.003714710252600284,
+    0.0247814817359302
+  ],
+  "grouped_delta_ci": [
+    [
+      -0.021173848439821674,
+      0.013372956909361078
+    ],
+    [
+      0.001842243089894398,
+      0.04712270035896225
+    ]
+  ],
+  "grouped_paired": {
+    "both_correct": 1096,
+    "only_winner": 258,
+    "only_C": 268,
+    "both_wrong": 1070
+  },
+  "bootstrap_repeats": 2000,
+  "bootstrap_seed": 2203
+}

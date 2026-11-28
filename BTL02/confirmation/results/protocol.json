@@ -1,0 +1,23 @@
+{
+  "source_sha256": "0053fdef247c8db3c1967c7a81898485eaa1d75489f43493fb4d8fa727f14698",
+  "configs": [
+    "F",
+    "J"
+  ],
+  "source_seeds": [
+    38,
+    53
+  ],
+  "additional_seeds": [
+    71,
+    89,
+    107
+  ],
+  "split_seed": 2202,
+  "group_model_seed": 38,
+  "threads": 6,
+  "choice": "Highest unrounded mean of five paired PublicTest best macro-F1; ties go to F.",
+  "official_test": "Preserve the published J_38 result; no further PrivateTest model selection.",
+  "sensitivity": "Refit the five-seed winner and reference C from scratch; Training-only representatives. Drop groups overlapping official PublicTest/PrivateTest pixels including mirrors, constant and mixed-label groups, then deduplicate. Stratify by class (80/10/10); choose epoch on grouped validation only; score locked models on grouped holdout.",
+  "registered_utc": "2026-11-28T11:21:11.292104+00:00"
+}

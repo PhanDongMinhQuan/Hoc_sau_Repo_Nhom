@@ -1,0 +1,27 @@
+{
+  "source": "demo_code.html, MEDIUM_CNN",
+  "source_sha256": "0053fdef247c8db3c1967c7a81898485eaa1d75489f43493fb4d8fa727f14698",
+  "comparator": "C_38",
+  "candidate": "M_38",
+  "conv_widths": [
+    16,
+    32,
+    64
+  ],
+  "convolutions_per_block": [
+    2,
+    3,
+    3
+  ],
+  "dense_width": 1024,
+  "seed": 38,
+  "epochs": 12,
+  "batch": 256,
+  "threads": 6,
+  "pytorch": "2.14.0+cpu",
+  "train_split": "Training",
+  "evaluation_split": "PublicTest",
+  "selection": "Earliest epoch maximizing PublicTest macro-F1, evaluate both metrics there",
+  "timing": "Median of 12 train-plus-validation epoch durations, seconds",
+  "started_utc": "2026-11-28T12:07:34.890860+00:00"
+}

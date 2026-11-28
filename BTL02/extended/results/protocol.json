@@ -1,0 +1,52 @@
+{
+  "designs": {
+    "E": [
+      "SGD + momentum",
+      12,
+      {
+        "optimizer": "sgd"
+      }
+    ],
+    "F": [
+      "cross-entropy có trọng số",
+      12,
+      {
+        "weighted": true
+      }
+    ],
+    "G": [
+      "Dropout = 0",
+      12,
+      {
+        "dropout": 0.0
+      }
+    ],
+    "H": [
+      "Translation ±3 px",
+      12,
+      {
+        "translate": true
+      }
+    ],
+    "I": [
+      "Residual CNN",
+      12,
+      {
+        "residual": true
+      }
+    ],
+    "J": [
+      "Cosine 30 epochs",
+      30,
+      {}
+    ]
+  },
+  "registered_utc": "2026-11-28T10:41:41.502710+00:00",
+  "control": "C",
+  "primary_metric": "PublicTest macro-F1",
+  "seeds": [
+    38,
+    53
+  ],
+  "decision": "Screen E-J at seed 38; confirm the best two at 53; compare their two-seed means with C. Use seed 38 checkpoint of the winner. Original test results were already available."
+}

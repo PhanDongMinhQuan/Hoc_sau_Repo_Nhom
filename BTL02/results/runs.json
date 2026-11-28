@@ -1,0 +1,74 @@
+[
+  {
+    "run": "A_38",
+    "config": "A",
+    "seed": 38,
+    "depth": 2,
+    "flip": false,
+    "epoch": 11,
+    "val_acc": 0.502646976873781,
+    "val_f1": 0.4116192414244912,
+    "parameters": 33271,
+    "seconds": 41.49097090000032
+  },
+  {
+    "run": "B_38",
+    "config": "B",
+    "seed": 38,
+    "depth": 2,
+    "flip": true,
+    "epoch": 11,
+    "val_acc": 0.492059069378657,
+    "val_f1": 0.4008716571631924,
+    "parameters": 33271,
+    "seconds": 37.010110299999724
+  },
+  {
+    "run": "C_38",
+    "config": "C",
+    "seed": 38,
+    "depth": 3,
+    "flip": false,
+    "epoch": 9,
+    "val_acc": 0.5341320702145445,
+    "val_f1": 0.47794247063445117,
+    "parameters": 61015,
+    "seconds": 44.04454489999989
+  },
+  {
+    "run": "D_38",
+    "config": "D",
+    "seed": 38,
+    "depth": 3,
+    "flip": true,
+    "epoch": 10,
+    "val_acc": 0.5321816662022848,
+    "val_f1": 0.46941238501996546,
+    "parameters": 61015,
+    "seconds": 44.405179499999576
+  },
+  {
+    "run": "C_53",
+    "config": "C",
+    "seed": 53,
+    "depth": 3,
+    "flip": false,
+    "epoch": 12,
+    "val_acc": 0.529674003900808,
+    "val_f1": 0.46504725951570614,
+    "parameters": 61015,
+    "seconds": 42.888415299999906
+  },
+  {
+    "run": "D_53",
+    "config": "D",
+    "seed": 53,
+    "depth": 3,
+    "flip": true,
+    "epoch": 11,
+    "val_acc": 0.5263304541655057,
+    "val_f1": 0.43490707618906577,
+    "parameters": 61015,
+    "seconds": 43.46003740000015
+  }
+]

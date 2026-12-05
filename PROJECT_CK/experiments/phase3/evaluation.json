@@ -1,0 +1,31 @@
+{
+  "started": "2026-12-04T18:43:20+07:00",
+  "ended": "2026-12-04T18:43:54+07:00",
+  "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+  "torch": "2.8.0+cu128",
+  "threads": 1,
+  "latency_batch": 1,
+  "warmup": 50,
+  "measurements_per_run": 1000,
+  "bootstrap_draws": 2000,
+  "bootstrap_seed": 38,
+  "test_subjects": [
+    2,
+    4,
+    9,
+    10,
+    12,
+    13,
+    18,
+    20,
+    24
+  ],
+  "split_sha256": "164835aa3ab07ba1250de83a40a64b0007f4f2bfb44d3b6f366624f3a78cdff3",
+  "example_error_line": 305,
+  "example_correct_line": 1,
+  "common_error": {
+    "actual": "Standing",
+    "predicted": "Sitting",
+    "count": 74
+  }
+}

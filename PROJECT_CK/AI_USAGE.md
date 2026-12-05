@@ -11,7 +11,7 @@ Nhóm dùng công cụ AI để làm nhanh các việc lặp lại và đỡ tha
 | --- | --- | --- |
 | Võ Minh Tiến | Codex (OpenAI) | Hỗ trợ viết mã, sửa lỗi, viết script chạy hàng loạt các lượt huấn luyện |
 | Phan Đồng Minh Quân | ChatGPT (OpenAI) | Tra cứu và góp ý câu chữ khi soạn đề cương |
-| Phan Đồng Minh Quân | Claude (Anthropic) | Hỗ trợ viết script kiểm tra, vẽ hình, trình bày và định dạng báo cáo, slide |
+| Phan Đồng Minh Quân | Claude (Anthropic) | Hỗ trợ viết script kiểm tra, vẽ hình, trình bày và định dạng báo cáo, slide, poster |
 
 Mã và văn bản có hỗ trợ của AI đều được thành viên phụ trách đọc lại, chạy thử và chỉnh sửa. Mọi số liệu được tạo từ mã nguồn trong repo và được kiểm tra lại bằng `scripts/verify_checkpoints.py` cùng `tests/`. AI không được dùng để chọn cấu hình dựa trên tập test.
 

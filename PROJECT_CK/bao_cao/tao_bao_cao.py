@@ -858,7 +858,7 @@ TABLE("Công việc đã thực hiện đến ngày 05/12/2026", ["Hạng mục"
     ("Đánh giá trên tập kiểm tra, bootstrap, độ trễ, đợt huấn luyện lại", "Võ Minh Tiến"),
     ("Ứng dụng Streamlit", "Võ Minh Tiến"),
     ("Kiểm chứng độc lập 15 checkpoint, unit test", "Phan Đồng Minh Quân"),
-    ("Hồ sơ: README, nhật ký thực nghiệm, báo cáo, slide và hình", "Phan Đồng Minh Quân"),
+    ("Hồ sơ: README, nhật ký thực nghiệm, báo cáo, slide, poster và hình", "Phan Đồng Minh Quân"),
 ], widths=[11, 5])
 P("Phân công đến hạn cuối và tỷ lệ đóng góp của từng thành viên được ghi trong THANH_VIEN.md và sheet Ke_hoach của nhật ký thực nghiệm; "
   "tỷ lệ phần trăm được chốt ở bản nộp cuối kỳ.")
@@ -871,7 +871,7 @@ P("Nhóm dùng công cụ AI để làm nhanh các việc lặp lại và đỡ 
 TABLE("Công cụ AI đã sử dụng", ["Thành viên", "Công cụ", "Dùng để"], [
     ("Võ Minh Tiến", "Codex", "Hỗ trợ viết mã, sửa lỗi, viết script chạy hàng loạt các lượt huấn luyện"),
     ("Phan Đồng Minh Quân", "ChatGPT", "Tra cứu và góp ý câu chữ khi soạn đề cương"),
-    ("Phan Đồng Minh Quân", "Claude", "Hỗ trợ viết script kiểm tra, vẽ hình, trình bày và định dạng báo cáo, slide"),
+    ("Phan Đồng Minh Quân", "Claude", "Hỗ trợ viết script kiểm tra, vẽ hình, trình bày và định dạng báo cáo, slide, poster"),
 ], widths=[4.5, 3.5, 8])
 P("Mã và văn bản có hỗ trợ của AI đều được thành viên phụ trách đọc lại, chạy thử và chỉnh sửa. Mọi số liệu được tạo từ mã nguồn trong repo "
   "và được kiểm tra lại bằng scripts/verify_checkpoints.py. Không dùng trọng số pretrained. "

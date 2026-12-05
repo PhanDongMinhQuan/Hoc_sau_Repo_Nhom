@@ -145,7 +145,7 @@ PROJECT_CK/
 │   └── kiem_chung_doc_lap/    # Kết quả của verify_checkpoints.py
 ├── demo/                      # Ứng dụng Streamlit và video
 ├── bao_cao/                   # Báo cáo (bản giữa kỳ)
-└── trinh_bay/                 # Slide 20 trang và script dựng slide, poster giữa kỳ
+└── trinh_bay/                 # Slide 20 trang, poster A1 và script dựng hai tệp này
 ```
 
 Dữ liệu (`data/`) không đưa lên GitHub. Các checkpoint chỉ khoảng 50–160 KB mỗi tệp nên được lưu trực tiếp trong `experiments/phase2/`.
@@ -190,7 +190,7 @@ Môi trường gốc lúc chạy thực nghiệm (Python 3.12.16, PyTorch 2.8.0 
 - [ ] Bổ sung Chương 2: thêm 3 đến 5 nghiên cứu về CNN, TCN, Transformer cho HAR; cân nhắc tái lập DeepConvLSTM trên cùng cách chia.
 - [ ] Saliency trên tín hiệu cho cặp ngồi và đứng.
 - [ ] Báo cáo hoàn chỉnh: đã đủ 5 chương; còn thêm kết quả bổ sung, bỏ số mục ở Lời mở đầu và bản in.
-- [ ] Hoàn thiện slide sau góp ý; làm lại poster A1 theo giao diện slide mới; quay video demo; tập trả lời phản biện.
+- [ ] Hoàn thiện slide và poster sau góp ý; quay video demo; tập trả lời phản biện.
 - [ ] Bảng đóng góp cuối cùng.
 
 ## 10. Tài liệu tham khảo

@@ -21,7 +21,7 @@ Cập nhật: 05/12/2026.
 | Rà soát gói nộp: sửa số nhóm, đường dẫn, script tải dữ liệu, requirements, README | Quân | `README.md`, `scripts/download_data.py`, `requirements.txt` |
 | Nhật ký Excel: kế hoạch, tiến độ, lượt chạy, kết quả | Quân | `NhatKy_ThucNghiem_Nhom20.xlsx` |
 | Ghi nhận AI và nguồn bên ngoài | Quân | `AI_USAGE.md` |
-| Báo cáo và slide, vẽ lại 15 hình từ dữ liệu | Quân | `bao_cao/`, `trinh_bay/`, `scripts/make_figures.py` |
+| Báo cáo, slide, poster A1, vẽ lại 15 hình từ dữ liệu | Quân | `bao_cao/`, `trinh_bay/`, `scripts/make_figures.py` |
 
 ## Phân công từ nay đến hạn cuối 18/12/2026
 
@@ -29,7 +29,7 @@ Cập nhật: 05/12/2026.
 | --- | --- |
 | Chạy bổ sung có kiểm soát: huấn luyện tất định trên CPU, nới trần epoch cho A2, phân tích kết quả | Quân |
 | Báo cáo hoàn chỉnh 5 chương, bản in | Quân viết chính, Tiến rà soát chương 3–4 |
-| Hoàn thiện slide sau góp ý, poster A1, video demo | Quân |
+| Hoàn thiện slide và poster sau góp ý, video demo | Quân |
 | Bảng, hình kết quả bổ sung | Tiến |
 | Chuẩn bị phản biện | Cả nhóm |
 

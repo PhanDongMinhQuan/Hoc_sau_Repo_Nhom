@@ -1,0 +1,22 @@
+{
+  "start": "2026-12-04T11:07:47.431338+07:00",
+  "end": "2026-12-04T11:07:55.141186+07:00",
+  "config": {
+    "seed": 17,
+    "lr": 0.001,
+    "dropout": 0.1,
+    "weight_decay": 0.0001,
+    "batch": 128,
+    "epochs": 3
+  },
+  "device": "cpu",
+  "hardware": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+  "python": "3.12.16",
+  "torch": "2.8.0+cu128",
+  "numpy": "2.5.5",
+  "sklearn": "1.9.1",
+  "params": 12358,
+  "best_epoch": 3,
+  "best_val_macro_f1": 0.972889507950094,
+  "checkpoint_verified_samples": 8
+}

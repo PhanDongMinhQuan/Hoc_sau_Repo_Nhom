@@ -1,0 +1,22 @@
+{
+  "start": "2026-12-04T10:55:16.798926+07:00",
+  "end": "2026-12-04T10:55:22.764929+07:00",
+  "config": {
+    "seed": 17,
+    "lr": 0.001,
+    "dropout": 0.1,
+    "weight_decay": 0.0001,
+    "batch": 128,
+    "epochs": 3
+  },
+  "device": "cuda",
+  "hardware": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "python": "3.12.16",
+  "torch": "2.8.0+cu128",
+  "numpy": "2.5.5",
+  "sklearn": "1.9.1",
+  "params": 12358,
+  "best_epoch": 3,
+  "best_val_macro_f1": 0.972889507950094,
+  "checkpoint_verified_samples": 8
+}

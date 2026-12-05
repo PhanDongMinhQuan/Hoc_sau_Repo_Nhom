@@ -1,0 +1,12 @@
+{
+  "variant": "M1",
+  "lr": 0.001,
+  "dropout": 0.3,
+  "seed": 91,
+  "max_epochs": 60,
+  "batch": 128,
+  "clip_norm": 1,
+  "weight_decay": 0.0001,
+  "patience": 8,
+  "split_sha256": "164835aa3ab07ba1250de83a40a64b0007f4f2bfb44d3b6f366624f3a78cdff3"
+}

@@ -1,0 +1,13 @@
+{
+  "variant": "M0",
+  "seed": 17,
+  "lr": 0.0003,
+  "dropout": 0.1,
+  "epochs": 14,
+  "best_epoch": 6,
+  "val_macro_f1": 0.9830138406977053,
+  "parameters": 12358,
+  "epoch_seconds": 3.121248400013428,
+  "started": "2026-12-04T18:35:15+07:00",
+  "ended": "2026-12-04T18:35:18+07:00"
+}

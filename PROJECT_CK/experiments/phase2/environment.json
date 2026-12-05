@@ -1,0 +1,7 @@
+{
+  "python": "3.12.16",
+  "torch": "2.8.0+cu128",
+  "device": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "cuda": "12.8",
+  "split_sha256": "164835aa3ab07ba1250de83a40a64b0007f4f2bfb44d3b6f366624f3a78cdff3"
+}

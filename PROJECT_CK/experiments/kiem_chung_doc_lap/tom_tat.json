@@ -1,0 +1,9 @@
+{
+  "chia_tap_khop_manifest": true,
+  "sai_lech_scaler_lon_nhat": 0.0,
+  "so_checkpoint": 15,
+  "tat_ca_sha256_khop": true,
+  "tat_ca_so_tham_so_khop": true,
+  "chenh_lech_macro_f1_lon_nhat": 0.0,
+  "torch": "2.14.0+cpu"
+}

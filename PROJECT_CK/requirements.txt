@@ -1,0 +1,11 @@
+# Cài trên CPU: python -m pip install -r requirements.txt
+# Dùng GPU NVIDIA: cài torch theo hướng dẫn tại https://pytorch.org trước, rồi chạy lệnh trên.
+# Phiên bản chính xác của lần chạy thực nghiệm gốc: experiments/phase1/requirements.txt
+torch>=2.8
+numpy>=2.0
+scikit-learn>=1.5
+matplotlib>=3.9
+pandas>=2.2
+streamlit>=1.40
+openpyxl>=3.1
+pytest>=8.0

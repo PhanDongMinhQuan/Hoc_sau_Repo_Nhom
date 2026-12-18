@@ -1,6 +1,9 @@
 .venv/
 __pycache__/
 .pytest_cache/
+.ipynb_checkpoints/
+.ruff_cache/
+~$*
 experiments/reproduction/
 
 # Dữ liệu UCI HAR tải bằng scripts/download_data.py, không đưa lên GitHub

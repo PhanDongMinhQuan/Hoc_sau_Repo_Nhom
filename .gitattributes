@@ -2,3 +2,6 @@
 BTL01/** -text
 *.zip -text
 *.zip.sha256 -text
+
+# A3 records the SHA-256 of this CRLF file. Check spaces before the line ending.
+PROJECT_CK/experiments/bo_sung_cpu/test/test_predictions.csv whitespace=cr-at-eol

@@ -1,0 +1,50 @@
+[
+  {
+    "line": 4799,
+    "person": 23,
+    "activity": 1,
+    "file": "uci_4799.csv"
+  },
+  {
+    "line": 4839,
+    "person": 23,
+    "activity": 2,
+    "file": "uci_4839.csv"
+  },
+  {
+    "line": 4829,
+    "person": 23,
+    "activity": 3,
+    "file": "uci_4829.csv"
+  },
+  {
+    "line": 4728,
+    "person": 23,
+    "activity": 4,
+    "file": "uci_4728.csv"
+  },
+  {
+    "line": 4713,
+    "person": 23,
+    "activity": 5,
+    "file": "uci_4713.csv"
+  },
+  {
+    "line": 4766,
+    "person": 23,
+    "activity": 6,
+    "file": "uci_4766.csv"
+  },
+  {
+    "line": 4838,
+    "person": 23,
+    "activity": 2,
+    "file": "uci_4838.csv"
+  },
+  {
+    "line": 4695,
+    "person": 23,
+    "activity": 5,
+    "file": "uci_4695.csv"
+  }
+]

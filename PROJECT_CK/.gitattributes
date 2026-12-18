@@ -1,0 +1,9 @@
+# Giữ nguyên các tệp dùng để đối chiếu SHA-256 khi chuyển giữa Windows và Linux.
+*.pt binary
+experiments/bo_sung_cpu/test/test_predictions.csv -text
+*.mp4 binary
+*.xlsx binary
+*.pptx binary
+*.docx binary
+*.pdf binary
+*.png binary

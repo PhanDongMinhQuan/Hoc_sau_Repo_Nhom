@@ -26,14 +26,14 @@ Mã xử lý và tài liệu giai đoạn này được soạn với hỗ trợ 
 Sau khi chạy lượt thử, dùng lệnh sau từ PROJECT_CK. Tệp dữ liệu duy nhất được đọc là phần train chính thức của UCI, bao gồm cả năm người đã dành cho validation.
 
 ```bash
-python scripts/inspect_baseline.py "data/UCI HAR Dataset" experiments/phase1
+python scripts/inspect_baseline.py "data/UCI HAR Dataset" experiments/reproduction
 ```
 
-Script đối chiếu thứ tự chín kênh, kiểm tra trung bình và độ lệch chuẩn trên train sau chuẩn hóa, rồi nạp checkpoint GPU trên CPU. Xem validation_errors.csv để tìm đúng dòng của mỗi cửa sổ dự đoán sai trong các tệp UCI gốc. development_subject_counts.csv cho biết số cửa sổ theo người và lớp. Các lượt chạy lại cùng seed phục vụ kiểm chứng khả năng tái lập; chúng không phải các seed độc lập.
+Script đối chiếu thứ tự chín kênh, kiểm tra trung bình và độ lệch chuẩn trên train sau chuẩn hóa, rồi nạp checkpoint của lượt vừa chạy trên CPU. Khi dùng lệnh trên, các bảng mới nằm trong `experiments/reproduction/`. Số liệu dưới đây thuộc checkpoint GPU gốc trong thư mục `experiments/phase1/`. Xem validation_errors.csv để tìm đúng dòng của mỗi cửa sổ dự đoán sai trong các tệp UCI gốc. development_subject_counts.csv cho biết số cửa sổ theo người và lớp. Các lượt chạy lại cùng seed phục vụ kiểm chứng khả năng tái lập; chúng không phải các seed độc lập.
 
 Lượt chạy lại trong replay/ cho cùng Macro-F1 ở cả ba epoch. Loss dao động nhẹ giữa hai lượt trên GPU. Suy luận toàn bộ 1.746 cửa sổ validation trên CPU cho Macro-F1 0,97289. Trong 48 lỗi, người 23 chiếm 25 và người 25 chiếm 23. Có 35 cửa sổ đứng bị nhận thành ngồi. Đây là số liệu mô tả năm người xác thực từ một checkpoint; nguyên nhân nhầm lẫn cần thêm bằng chứng.
 
-Notebook notebooks/phase1_eda.ipynb minh họa phân bố lớp và truy ngược một lỗi đứng thành ngồi đến dòng tương ứng trong dữ liệu cảm biến. Chạy với kernel Python đã cài requirements.txt, ipykernel và matplotlib-inline. Tệp training_channel_ranges.csv cung cấp các phân vị biên độ của chín kênh trên train.
+Notebook notebooks/phase1_eda.ipynb minh họa phân bố lớp và truy ngược một lỗi đứng thành ngồi đến dòng tương ứng trong dữ liệu cảm biến. Chạy với kernel Python đã cài `requirements.txt` của dự án. Các tệp tín hiệu gốc nằm ở `data/UCI HAR Dataset/`. Tệp training_channel_ranges.csv cung cấp các phân vị biên độ của chín kênh trên train.
 
 Mục cross_split_exact_64_step_overlaps trong split_manifest.json so sánh phần cuối 64 thời điểm với phần đầu 64 thời điểm của cửa sổ thuộc tập khác trên toàn bộ chín kênh, theo cả hai hướng. Cả sáu phép so sánh cho 0 cặp khớp chính xác. Việc tách theo mã người vẫn là cơ sở của thiết kế đánh giá.
 

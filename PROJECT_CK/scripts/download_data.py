@@ -7,11 +7,12 @@ Chạy từ PROJECT_CK:
 Gói tải từ UCI chứa một tệp ZIP bên trong ("UCI HAR Dataset.zip"); script giải
 nén cả hai lớp. Mã SHA-256 của tệp ZIP được in ra để đối chiếu với README.
 """
+
 import argparse
-import sys
 import hashlib
 import io
-import shutil
+import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -35,6 +36,13 @@ def extract(blob, out):
 
 
 def main(zip_path, out):
+    target = out / TARGET
+    if target.exists():
+        validate(target)
+        if zip_path is not None:
+            raise FileExistsError(f"{target} đã có dữ liệu. Hãy chọn thư mục --out mới để giải nén.")
+        print("Dùng dữ liệu đã có tại", target)
+        return
     if zip_path is None:
         print("Đang tải", URL)
         with urllib.request.urlopen(URL, timeout=120) as response:
@@ -42,19 +50,34 @@ def main(zip_path, out):
     else:
         blob = Path(zip_path).read_bytes()
     digest = hashlib.sha256(blob).hexdigest()
-    print("SHA-256:", digest, "(khớp gói UCI đã ghi)" if digest == UCI_SHA256
-          else "(khác gói UCI đã ghi; bản đóng gói lại vẫn dùng được nếu đủ 9 tệp tín hiệu)")
-    target = out / TARGET
-    if target.exists():
-        shutil.rmtree(target)
+    print("SHA-256:", digest)
+    if digest == UCI_SHA256:
+        print("Khớp gói UCI gốc.")
+    elif zip_path is None:
+        raise ValueError("Mã băm từ UCI đã thay đổi. Kiểm tra lại phiên bản dữ liệu trước khi chạy.")
+    else:
+        print("Đang kiểm tra các tệp train và test trong ZIP cục bộ.")
     out.mkdir(parents=True, exist_ok=True)
-    extract(blob, out)
-    for split in ("train", "test"):
-        signals = target / split / "Inertial Signals"
-        count = len(list(signals.glob("*.txt")))
-        if count != 9:
-            raise SystemExit(f"{signals}: cần 9 tệp tín hiệu, có {count}")
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        extract(blob, Path(staging))
+        extracted = Path(staging) / TARGET
+        validate(extracted)
+        extracted.rename(target)
     print("Đã giải nén vào", target)
+
+
+def validate(target):
+    for split in ("train", "test"):
+        folder = target / split
+        required = [folder / f"{name}_{split}.txt" for name in ("X", "y", "subject")]
+        required.extend(
+            folder / "Inertial Signals" / f"{sensor}_{axis}_{split}.txt"
+            for sensor in ("body_acc", "total_acc", "body_gyro")
+            for axis in "xyz"
+        )
+        for file in required:
+            if not file.is_file() or not file.stat().st_size:
+                raise ValueError(f"Thiếu dữ liệu {file}. Hãy chọn thư mục --out mới.")
 
 
 if __name__ == "__main__":
@@ -63,4 +86,7 @@ if __name__ == "__main__":
     parser.add_argument("--zip", dest="zip_path", help="Dùng tệp ZIP có sẵn thay vì tải")
     parser.add_argument("--out", type=Path, default=Path("data"))
     args = parser.parse_args()
-    main(args.zip_path, args.out)
+    try:
+        main(args.zip_path, args.out)
+    except (ValueError, OSError, zipfile.BadZipFile) as exc:
+        parser.error(f"{exc}. Có thể tải thủ công từ {URL} rồi dùng --zip với tệp đã tải.")

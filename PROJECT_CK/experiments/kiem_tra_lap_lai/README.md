@@ -15,4 +15,8 @@ Ngày 04/12/2026, kiểm tra riêng hai tình huống trên cùng máy.
 
 **Kết luận sau rà soát.** F chưa đạt tiêu chí ưu thế thực tiễn trước cả hai đối chứng ở cả hai đợt. F−A2 đạt 0,0799 và 0,0887, cùng dấu dương ở cả ba seed trong từng đợt. F−A1 đạt 0,0205 ở đợt chính nhưng chỉ 0,0049 ở đợt lặp; khoảng bootstrap thứ hai bao gồm 0. Vì vậy bằng chứng cho đóng góp của con quay yếu hơn bằng chứng cho gia tốc toàn phần. Hai đợt dùng cùng chín người test; không gộp thành sáu seed hoặc coi là hai tập test độc lập.
 
-Trọng số bổ sung trên máy làm việc nằm trong experiments/reproduction/review01/phase2/main. Bảng main_checkpoints.csv lưu mã băm, test_predictions.csv lưu từng nhãn để kiểm tra lại các bảng. Không có kết quả bổ sung nào được dùng để sửa siêu tham số hoặc chọn lại checkpoint minh họa.
+## Phạm vi lưu trữ
+
+Đợt lặp GPU được lưu dưới dạng bảng kết quả. [Danh mục mã băm](main_checkpoints.csv) ghi tên các tệp trọng số ở lần chạy gốc. Các đường dẫn `main/...` trong danh mục này thuộc máy chạy lần hai. Bài nộp lưu [nhãn dự đoán từng cửa sổ](test_predictions.csv), [các lượt huấn luyện](main_runs.csv) và [kết quả bootstrap](paired_bootstrap.csv) để tính lại điểm và chênh lệch của đợt lặp.
+
+Các trọng số dùng để chấm **kết quả chính** nằm trong [phase2/main](../phase2/main/). Để tự chạy một đợt lặp từ đầu, thực hiện lại ba giai đoạn trong [hướng dẫn tái lập](../../README.md#7-hướng-dẫn-chạy-lại) với thư mục đầu ra mới. Hai đợt dùng cùng thiết kế, còn trọng số GPU có thể dao động giữa các lần huấn luyện.

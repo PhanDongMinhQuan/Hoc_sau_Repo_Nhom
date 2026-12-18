@@ -1,4 +1,5 @@
 """Dựng báo cáo Nhóm 20 (DOCX) từ nội dung soạn sẵn và hình trong fig/out."""
+import re
 import sys
 from pathlib import Path
 
@@ -13,6 +14,50 @@ from docx.shared import Cm, Pt, RGBColor
 PROJECT = Path(sys.argv[1])
 FIG = Path(sys.argv[2])
 OUT = Path(sys.argv[3])
+
+# Số liệu phần bổ sung đọc thẳng từ CSV/JSON trong experiments/, không gõ tay
+import csv as _csv, json as _json
+def _rows(rel):
+    with open(PROJECT / "experiments" / rel, encoding="utf-8-sig", newline="") as f_:
+        return list(_csv.DictReader(f_))
+def num(x, d=4, sign=False):
+    x = float(x)
+    s_ = f"{abs(x):.{d}f}".replace(".", ",")
+    return ("+" if x >= 0 else "−") + s_ if sign else ("−" + s_ if x < 0 else s_)
+def ci(lo, hi, sign=False):
+    return f"[{num(lo, 4, sign)}; {num(hi, 4, sign)}]"
+BL = {r_["model"]: r_ for r_ in _rows("baseline_co_dien/ket_qua_test.csv")}
+CPU = {r_["variant"]: r_ for r_ in _rows("bo_sung_cpu/test/test_summary.csv")}
+CMP = {r_["comparison"]: r_ for r_ in _rows("bo_sung_cpu/test/paired_bootstrap.csv")}
+CPUV = {r_["variant"]: r_ for r_ in _rows("bo_sung_cpu/validation_summary.csv")}
+CPUR = _rows("bo_sung_cpu/main_runs.csv")
+DET = _json.loads((PROJECT / "experiments/bo_sung_cpu/kiem_tra_tat_dinh.json").read_text())
+SAL = _json.loads((PROJECT / "experiments/saliency/tom_tat.json").read_text())
+SALC = _rows("saliency/ty_le_theo_kenh.csv")
+A3 = _rows("ablation_a3/test/paired_bootstrap.csv")[0]
+CAP = _rows("phan_tich_bo_sung/a2_tran_epoch.csv")
+ERRORS = {int(r["person"]): r for r in _rows("phan_tich_bo_sung/loi_theo_nguoi.csv")}
+ACTIVITY = _rows("phan_tich_bo_sung/f1_theo_hoat_dong_cpu.csv")
+CHECK = _json.loads((PROJECT / "experiments/kiem_chung_doc_lap/tom_tat.json").read_text())
+assert CHECK["so_checkpoint"] == 45 and CHECK["so_du_doan_sai_khac"] == 0
+assert CHECK["tat_ca_sha256_khop"] and CHECK["chenh_lech_macro_f1_lon_nhat"] < 1e-10
+SEEDS5 = [k_[5:] for k_ in CMP["F-A1"] if k_.startswith("seed_")]
+def pos(c_):
+    return sum(float(CMP[c_]["seed_" + s_]) > 0 for s_ in SEEDS5)
+def neg_seeds(c_):
+    return [s_ for s_ in SEEDS5 if float(CMP[c_]["seed_" + s_]) <= 0]
+F_MAIN_TEST, F_MAIN_VAL, F_SITSTAND = 0.9194, 0.9545, 148  # đợt chính, Bảng 4.2, 4.3 và mục 4.7.1 (444/3)
+bl_par = {"LogReg": "C = {C}", "LinearSVM": "C = {C}", "RBF-SVM": "C = {C}, γ = {gamma}"}
+def par(m_):
+    d_ = _json.loads(BL[m_]["params"])
+    sup = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+    out = {"C": f"{d_['C']:g}".replace(".", ",")}
+    if "gamma" in d_:
+        out["gamma"] = "10" + str(round(__import__("math").log10(d_["gamma"]))).translate(sup)
+    return bl_par[m_].format(**out)
+BN = {"LogReg": "Logistic Regression", "LinearSVM": "SVM tuyến tính", "RBF-SVM": "SVM RBF"}
+best_bl = max(BL, key=lambda m_: float(BL[m_]["test_macro_f1"]))
+lin = BL["LinearSVM"]
 FONT = "Times New Roman"
 NAVY = RGBColor(0x17, 0x32, 0x4D)
 
@@ -107,7 +152,6 @@ FIX = [
      "Bỏ con quay làm Macro-F1 giảm 0,0205 ở đợt chính, đạt tiêu chí, nhưng chỉ còn 0,0049 ở đợt huấn luyện lại nên kết luận này chưa ổn định."),
     ("Khó khăn chính không nằm ở việc đạt điểm cao trên dữ liệu đã thấy, mà ở việc mô hình hoạt động tốt với một người mới.",
      "Khó khăn chính là nhận dạng đúng một người mới."),
-    ("nạp 15 checkpoint và tính lại đúng toàn bộ kết quả test.", "nạp 15 checkpoint và tính lại đúng Macro-F1 trên tập kiểm tra."),
     ("Đề tài không đề xuất kiến trúc mới. CNN 1D và GRU là các khối đã có; phần của nhóm nằm ở cách đặt câu hỏi, thiết kế đối chứng và phân tích kết quả.",
      "Đề tài dùng lại CNN 1D và GRU, hai khối đã có. Phần việc của nhóm là đặt câu hỏi, thiết kế đối chứng và phân tích kết quả."),
     ("số tham số (37.318 so với 12.358).", "số tham số, tăng từ 12.358 lên 37.318."),
@@ -135,7 +179,6 @@ FIX = [
     (" Nếu dừng ở đây, nhóm sẽ kết luận GRU không giúp ích. Tuy nhiên tập xác thực chỉ có 5 người",
      " Tập xác thực chỉ có 5 người"),
     ("Kết quả trên tập kiểm tra (2.947 cửa sổ, 3 seed)", "Kết quả trên tập kiểm tra gồm 2.947 cửa sổ, trung bình 3 seed"),
-    ("ở phần bổ sung (mục 5.4).", "ở phần bổ sung, mục 5.4."),
     ("F cũng có độ lệch chuẩn lớn nhất trong ba kiến trúc (0,0182 so với 0,0052 của M0).",
      "F cũng có độ lệch chuẩn lớn nhất trong ba kiến trúc, 0,0182, trong khi M0 chỉ 0,0052."),
     ("Các lượt chọn checkpoint sớm đều cho điểm test thấp hơn.",
@@ -157,21 +200,11 @@ FIX = [
     ("Hai người này đóng góp 582 trong 2.947 cửa sổ (20%) nhưng chiếm 448 trong 715 lỗi của F qua ba seed (63%).",
      "Hai người này có 582 trong 2.947 cửa sổ, tức 20%, nhưng chiếm 448 trong 715 lỗi của F qua ba seed, tức 63%."),
     ("Ở người 10, M1 (0,709) và cả A2 (0,737) cao hơn F.", "Ở người 10, M1 đạt 0,709 và A2 đạt 0,737, đều cao hơn F."),
-    ("Như vậy khó khăn chính của bài toán là một số ít người có cách thực hiện tư thế khác với 16 người huấn luyện, chứ không phải lỗi phân bố đều.",
-     "Lỗi dồn vào một số ít người có cách đứng, ngồi khác 16 người huấn luyện."),
-    ("Điều này giải thích vì sao bỏ gia tốc toàn phần làm hai lớp này giảm mạnh nhất.",
-     "Ví dụ này phù hợp với việc hai lớp ngồi và đứng giảm mạnh nhất khi bỏ gia tốc toàn phần."),
     ("đã khóa trước khi mở test,", "đã khóa trước khi mở tập kiểm tra,"),
     ("Macro-F1 test tính lại so với bảng kết quả", "Macro-F1 kiểm tra tính lại so với bảng kết quả"),
     ("Unit test (số tham số, kích thước, che kênh, chia tập)", "Unit test về số tham số, kích thước, che kênh, chia tập"),
     ("**RQ2a. Đạt tiêu chí ở đợt chính nhưng chưa ổn định.**", "**RQ2a. Đạt ở đợt chính, chưa ổn định.**"),
-    ("Nhóm kết luận con quay có đóng góp cho các hoạt động di chuyển, còn độ lớn của đóng góp chưa xác định được với số seed hiện có.",
-     "Con quay có dấu hiệu giúp nhận dạng đi bộ và lên cầu thang, nhưng mức đóng góp chưa xác định được với ba seed."),
-    ("cao nhất (0,9890) trong 15 lượt chính,", "cao nhất trong 15 lượt chính, 0,9890,"),
     ("nên câu hỏi về kiến trúc (RQ1) chưa được ủng hộ.", "nên RQ1 chưa được ủng hộ."),
-    ("đóng góp rõ và ổn định nhất (RQ2b), chủ yếu", "đóng góp rõ và ổn định nhất, trả lời RQ2b, chủ yếu"),
-    ("Đóng góp của con quay (RQ2a) có xuất hiện ở đợt chính nhưng nhỏ dần khi huấn luyện lại.",
-     "Đóng góp của con quay trong RQ2a đạt tiêu chí ở đợt chính nhưng giảm còn 0,0049 khi huấn luyện lại."),
     ("Lỗi còn lại của mọi mô hình tập trung", "Lỗi còn lại của F tập trung"),
     ("Thứ hạng đảo ngược giữa hai tập cho thấy kết quả", "Thứ hạng đảo ngược giữa hai tập nghĩa là kết quả"),
 ]
@@ -190,12 +223,36 @@ def H1(text):
     global chap, fig_n, tab_n
     chap += 1
     fig_n = tab_n = 0
-    page_break()
-    doc.add_heading(f"CHƯƠNG {chap}. {text.upper()}", 1)
+    title = doc.add_heading(f"CHƯƠNG {chap}. {text.upper()}", 1)
+    title.paragraph_format.page_break_before = True
 
 
 def H(text, level=2):
     doc.add_heading(text, level)
+
+
+def math_text(parent, value):
+    """Các chỉ số trong công thức là phần tử toán học có thể sửa trong Word."""
+    matches = re.finditer(r"([A-Za-zΣμσ]′?|F1)_(?:\{([^{}]+)\}|([a-zA-Z0-9]+))", value)
+    def literal(chunk):
+        if chunk:
+            r = OxmlElement("m:r")
+            t = OxmlElement("m:t")
+            t.set(qn("xml:space"), "preserve")
+            t.text = chunk
+            r.append(t)
+            parent.append(r)
+    cursor = 0
+    for match in matches:
+        literal(value[cursor:match.start()])
+        sub = OxmlElement("m:sSub")
+        base, suffix = OxmlElement("m:e"), OxmlElement("m:sub")
+        math_text(base, match[1])
+        math_text(suffix, match[2] or match[3])
+        sub.extend([base, suffix])
+        parent.append(sub)
+        cursor = match.end()
+    literal(value[cursor:])
 
 
 def P(text, indent=True, align=WD_ALIGN_PARAGRAPH.JUSTIFY):
@@ -208,8 +265,13 @@ def P(text, indent=True, align=WD_ALIGN_PARAGRAPH.JUSTIFY):
     parts = text.split("**")
     for k, part in enumerate(parts):
         if part:
-            r = p.add_run(part)
-            r.bold = k % 2 == 1
+            for bit in re.split(r"(?<!\w)([hrnzPRμσ]_(?:t|c|64))(?!\w)", part):
+                if re.fullmatch(r"[hrnzPRμσ]_(?:t|c|64)", bit):
+                    eq = OxmlElement("m:oMath")
+                    math_text(eq, bit)
+                    p._p.append(eq)
+                elif bit:
+                    p.add_run(bit).bold = k % 2 == 1
     return p
 
 
@@ -231,8 +293,9 @@ def EQ(text, num=""):
     ts.add_tab_stop(Cm(8), WD_TAB_ALIGNMENT.CENTER)
     ts.add_tab_stop(Cm(16), WD_TAB_ALIGNMENT.RIGHT)
     p.add_run("\t")
-    r = p.add_run(text)
-    r.italic = True
+    eq = OxmlElement("m:oMath")
+    math_text(eq, text)
+    p._p.append(eq)
     if num:
         p.add_run("\t" + num)
 
@@ -285,9 +348,15 @@ def TABLE(caption, head, data, widths=None, align=None, bold_row=None):
                                             "r": WD_ALIGN_PARAGRAPH.RIGHT}[a]
             if i % 2 == 0:
                 shade(cell, "F2F6F6")
-    for row in t.rows:
+    for row_i, row in enumerate(t.rows):
+        row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
         for cell in row.cells:
             for p in cell.paragraphs:
+                if len(data) <= 6 and row_i < len(data):
+                    p.paragraph_format.keep_with_next = True
+                if chap == "C":
+                    for run in p.runs:
+                        run.font.size = Pt(10.5)
                 p.paragraph_format.space_after = Pt(1)
                 p.paragraph_format.line_spacing = 1.1
                 p.paragraph_format.first_line_indent = None
@@ -295,10 +364,15 @@ def TABLE(caption, head, data, widths=None, align=None, bold_row=None):
     trPr = t.rows[0]._tr.get_or_add_trPr()
     th = OxmlElement("w:tblHeader"); th.set(qn("w:val"), "true"); trPr.append(th)
     if widths:
-        for row in t.rows:
-            for j, w in enumerate(widths):
-                row.cells[j].width = Cm(w)
-    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+        t.autofit = False
+        widths = [w * min(1, 16 / sum(widths)) for w in widths]
+        for j, w in enumerate(widths):
+            t.columns[j].width = Cm(w)
+            for cell in t.columns[j].cells:
+                cell.width = Cm(w)
+    gap = doc.add_paragraph()
+    gap.paragraph_format.line_spacing = Pt(3)
+    gap.paragraph_format.space_after = Pt(0)
 
 
 # ====================================================================== BÌA
@@ -368,12 +442,12 @@ for s in body_sec._sectPr.findall(qn("w:pgBorders")):
 
 # ====================================================================== LỜI CAM ĐOAN
 doc.add_heading("LỜI CAM ĐOAN", 1)
-P("Nhóm 20 cam đoan báo cáo này là kết quả làm việc của hai thành viên Phan Đồng Minh Quân và Võ Minh Tiến. "
-  "Mọi số liệu, bảng và hình được tạo từ mã nguồn và dữ liệu đi kèm trong repo, có thể chạy lại theo hướng dẫn ở Phụ lục C. "
-  "Bộ dữ liệu, tài liệu và thư viện bên ngoài đều được ghi nguồn. Công cụ AI đã dùng và phần việc được hỗ trợ được ghi ở Phụ lục B.")
+P("Nhóm 20 chịu trách nhiệm về thiết kế thí nghiệm, mã nguồn và nội dung trình bày. "
+  "Các bảng kết quả đi kèm cấu hình huấn luyện, dự đoán và hướng dẫn tái lập trong Phụ lục C. "
+  "Nhóm ghi nguồn dữ liệu, tài liệu tham khảo và phạm vi hỗ trợ của công cụ AI ở Phụ lục B.")
 P("Tập kiểm tra không được dùng để chọn mô hình, siêu tham số hay checkpoint. Các thí nghiệm chạy thêm sau khi đã mở tập kiểm tra "
-  "sẽ được ghi rõ là bổ sung và không thay thế kết quả chính.")
-_p = P("TP. Hồ Chí Minh, ngày 05 tháng 12 năm 2026", indent=False, align=WD_ALIGN_PARAGRAPH.RIGHT)
+  "được ghi rõ là bổ sung ở mục 4.11 và không thay thế kết quả chính.")
+_p = P("TP. Hồ Chí Minh, ngày 18 tháng 12 năm 2026", indent=False, align=WD_ALIGN_PARAGRAPH.RIGHT)
 _p.paragraph_format.space_before = Pt(18)
 P("**Nhóm 20**", indent=False, align=WD_ALIGN_PARAGRAPH.RIGHT)
 page_break()
@@ -386,7 +460,7 @@ P("Nhóm 20 xin chân thành cảm ơn thầy TS. Đỗ Như Tài, giảng viên
 P("Nhóm cũng cảm ơn Khoa Toán Ứng dụng, Trường Đại học Sài Gòn đã tạo điều kiện học tập, và nhóm tác giả bộ dữ liệu UCI HAR "
   "đã công bố dữ liệu để sinh viên có thể thực hành.")
 P("Do thời gian và kiến thức còn hạn chế, báo cáo khó tránh khỏi thiếu sót. Nhóm rất mong nhận được góp ý của thầy để hoàn thiện đồ án.")
-_p = P("TP. Hồ Chí Minh, ngày 05 tháng 12 năm 2026", indent=False, align=WD_ALIGN_PARAGRAPH.RIGHT)
+_p = P("TP. Hồ Chí Minh, ngày 18 tháng 12 năm 2026", indent=False, align=WD_ALIGN_PARAGRAPH.RIGHT)
 _p.paragraph_format.space_before = Pt(18)
 P("**Nhóm 20**", indent=False, align=WD_ALIGN_PARAGRAPH.RIGHT)
 page_break()
@@ -405,7 +479,9 @@ P("Trên 2.947 cửa sổ của 9 người kiểm tra, CNN-GRU đạt Macro-F1 0
   "nhưng thua cả hai ở seed 53 và chậm hơn M0 khoảng 5 lần khi suy luận trên CPU. Kết quả chưa đạt tiêu chí đã đăng ký cho RQ1. "
   "Bỏ gia tốc toàn phần làm Macro-F1 giảm 0,0799, rõ nhất ở hai tư thế ngồi và đứng, và mức giảm lặp lại khi huấn luyện lại toàn bộ thí nghiệm. "
   "Đóng góp của con quay đạt tiêu chí ở đợt chính (+0,0205) nhưng chỉ còn +0,0049 ở đợt huấn luyện lại, nên được xem là còn bất định.")
-P("**Từ khóa:** nhận dạng hoạt động, cảm biến quán tính, CNN 1D, GRU, ablation, chia tập theo người, UCI HAR.", indent=False)
+P(f"Trong phân tích khám phá với năm seed trên CPU, việc che gia tốc cơ thể làm Macro-F1 giảm trung bình {num(A3['delta'])}. "
+  "Cả năm lần so sánh đều cho chênh lệch dương. Mức giảm tập trung ở ba hoạt động di chuyển.")
+P("**Từ khóa:** nhận dạng hoạt động, CNN 1D, GRU, ablation, UCI HAR.", indent=False)
 
 page_break()
 doc.add_heading("MỤC LỤC", 1)
@@ -423,13 +499,14 @@ abbr = [("CNN", "Convolutional Neural Network, mạng nơ-ron tích chập"),
         ("HAR", "Human Activity Recognition, nhận dạng hoạt động người"),
         ("RQ", "Research Question, câu hỏi nghiên cứu"),
         ("F1, Macro-F1", "Trung bình điều hòa của precision và recall; Macro-F1 là trung bình F1 của 6 lớp"),
-        ("M0, M1, F, A1, A2", "Mã năm cấu hình thí nghiệm, xem mục 3.4")]
+        ("M0, M1, F, A1, A2", "Năm cấu hình thí nghiệm chính, xem mục 3.4"),
+        ("A3", "Biến thể khám phá che ba kênh gia tốc cơ thể, xem mục 4.11.4")]
 TABLE_ABBR = abbr
 
 # ====================================================================== LỜI MỞ ĐẦU
 page_break()
 doc.add_heading("LỜI MỞ ĐẦU", 1)
-H("1. Lý do chọn đề tài")
+H("Lý do chọn đề tài")
 P("Điện thoại thông minh ngày nay gần như ai cũng mang theo bên mình, và mỗi chiếc máy đều có sẵn gia tốc kế và con quay. "
   "Nếu nhận ra được người dùng đang đi, đứng, ngồi hay nằm chỉ từ hai cảm biến này, có thể làm các ứng dụng theo dõi vận động, "
   "nhắc người ngồi lâu đứng dậy hoặc hỗ trợ chăm sóc người cao tuổi mà không cần thêm thiết bị đeo nào.")
@@ -438,16 +515,16 @@ P("Nhóm chọn đề tài này vì ba lý do. Thứ nhất, tín hiệu cảm b
   "nên nhóm có thể chia tập theo người và kiểm tra mô hình trên những người chưa từng thấy khi huấn luyện. "
   "Thứ ba, CNN-GRU thường được dùng cho bài toán này, nhưng thêm GRU cũng làm mô hình lớn hơn. Nhóm muốn tự kiểm tra xem khi giữ số tham số "
   "gần bằng nhau, khối GRU có còn giúp nhận dạng tốt hơn hay không, và mỗi nhóm cảm biến đóng góp bao nhiêu.")
-H("2. Mục tiêu")
+H("Mục tiêu")
 P("Xây dựng quy trình huấn luyện và đánh giá bằng PyTorch có thể chạy lại; so sánh CNN-GRU với hai mô hình CNN đối chứng; "
   "đo đóng góp của tín hiệu con quay và gia tốc toàn phần; làm ứng dụng minh họa bằng Streamlit.")
-H("3. Đối tượng và phạm vi")
+H("Đối tượng và phạm vi")
 P("Đối tượng là sáu hoạt động thường ngày trong UCI HAR, đo bằng điện thoại đặt ở hông của 30 người. Đề tài dùng các cửa sổ tín hiệu "
   "2,56 giây do bộ dữ liệu cắt sẵn, không xét vị trí đặt máy khác và không xét thời điểm chuyển tư thế.")
-H("4. Phương pháp thực hiện")
+H("Phương pháp thực hiện")
 P("Dữ liệu được chia theo người thành 16 người huấn luyện, 5 người xác thực và 9 người kiểm tra. Năm cấu hình mô hình được huấn luyện từ đầu "
-  "với cùng siêu tham số, mỗi cấu hình ba seed. Siêu tham số và checkpoint chỉ được chọn trên tập xác thực; tập kiểm tra được mở một lần "
-  "sau khi đã chốt. Kết quả được đánh giá bằng Macro-F1, khoảng tin cậy bootstrap theo người và độ trễ suy luận trên CPU.")
+  "với cùng siêu tham số, mỗi cấu hình ba seed. Nhóm chốt cấu hình và checkpoint trên tập xác thực trước khi đánh giá trên tập kiểm tra. "
+  "Các phân tích sau đó được ghi riêng. Nhóm báo cáo Macro-F1, khoảng tin cậy bootstrap theo người và độ trễ suy luận trên CPU.")
 P("Nội dung chi tiết được trình bày trong năm chương, bố cục từng chương ghi ở mục 1.5.")
 
 # ====================================================================== CHƯƠNG 1
@@ -486,7 +563,7 @@ H("1.4. Đóng góp của đề tài")
 B(["Một thiết kế đối chứng tách được tác động của khối hồi tiếp khỏi tác động của việc tăng số tham số, nhờ đối chứng M1 lệch F chỉ 128 tham số.",
    "Hai biến thể ablation chỉ đổi một nhóm tín hiệu, giữ nguyên kiến trúc, số tham số, khởi tạo và thứ tự mini-batch.",
    "Đánh giá trên người mới với 3 seed, khoảng bootstrap theo người và một đợt huấn luyện lại toàn bộ để đo độ ổn định của kết luận.",
-   "Bộ kiểm chứng độc lập: mô hình được viết lại theo đề cương, nạp 15 checkpoint và tính lại đúng toàn bộ kết quả test.",
+   "Kiểm chứng độc lập trên 45 checkpoint, bao gồm 15 lượt chính, 25 lượt CPU và 5 lượt khám phá A3.",
    "Ứng dụng Streamlit nhận một cửa sổ CSV và trả về hoạt động dự đoán cùng điểm của sáu lớp."])
 P("Đề tài không đề xuất kiến trúc mới. CNN 1D và GRU là các khối đã có; phần của nhóm nằm ở cách đặt câu hỏi, thiết kế đối chứng và phân tích kết quả.")
 H("1.5. Bố cục báo cáo")
@@ -505,7 +582,7 @@ P("Từ đặc điểm vật lý này có thể dự đoán hai nhóm hoạt đ�
   "tức là ở gia tốc toàn phần. Giả thuyết H2b dựa trên nhận xét này.")
 H("2.2. Mạng tích chập một chiều")
 P("Lớp Conv1d trượt một bộ lọc dọc trục thời gian. Với đầu vào có C kênh, đầu ra tại vị trí t của bộ lọc thứ k là:")
-EQ("y_k(t) = b_k + Σ_c Σ_{i=0..K−1} w_{k,c,i} · x_c(t + i − ⌊K/2⌋)", "(2.1)")
+EQ("y_k(t) = b_k + Σ_c Σ_{i=0,…,K−1} w_{k,c,i} · x_c(t + i − ⌊K/2⌋)", "(2.1)")
 P("Mỗi bộ lọc học một mẫu biến thiên ngắn, chẳng hạn một nhịp bước chân. Với nhân K = 5 và đệm 2 ở mỗi phía, độ dài chuỗi được giữ nguyên. "
   "Hai lớp tích chập liên tiếp cho trường tiếp nhận 9 thời điểm; sau phép MaxPool kích thước 2, mỗi vị trí đầu ra tóm tắt khoảng 0,2 giây tín hiệu. "
   "Chuẩn hóa theo lô (BN) ổn định phân bố kích hoạt giữa các lô, ReLU tạo phi tuyến và Dropout giảm phụ thuộc vào từng đặc trưng riêng lẻ.")
@@ -531,6 +608,16 @@ P("Anguita và cộng sự [2] giới thiệu bộ UCI HAR cùng 561 đặc trư
 P("Một điểm khiến các kết quả công bố khó so sánh trực tiếp là cách chia dữ liệu. Nhiều thí nghiệm chia ngẫu nhiên theo cửa sổ, trong khi đề tài này "
   "chia theo người và chọn mọi siêu tham số trên một tập xác thực gồm người riêng. Vì vậy nhóm không so sánh con số của mình với các công bố khác, "
   "mà so sánh các cấu hình của nhóm với nhau trong cùng điều kiện.")
+P("Sau DeepConvLSTM, nhiều nghiên cứu tiếp tục học đặc trưng trực tiếp từ tín hiệu thô. Yang và cộng sự [8] dùng CNN trên chuỗi thời gian "
+  "nhiều kênh, cho thấy các lớp tích chập tự học được đặc trưng cục bộ mà không cần thiết kế thủ công. Ignatov [9] kết hợp CNN trên gia tốc kế "
+  "với một số đặc trưng thống kê đơn giản và đánh giá trên chính UCI HAR, hướng tới suy luận thời gian thực trên thiết bị. Hammerla và cộng sự [10] "
+  "so sánh có hệ thống mạng truyền thẳng, CNN và LSTM trên ba bộ dữ liệu cảm biến đeo, và nhận thấy kết quả của mạng hồi tiếp rất nhạy với siêu tham số. "
+  "Nhận xét này gần với điều nhóm gặp ở mục 4.9: lợi thế của khối GRU thay đổi theo seed và theo lần huấn luyện.")
+P("Ngoài mạng hồi tiếp, hai hướng hiện đại để mô hình hóa chuỗi là mạng tích chập thời gian TCN [11], dùng tích chập nhân quả có độ giãn để mở rộng "
+  "trường tiếp nhận, và Transformer [12], dùng cơ chế tự chú ý giữa mọi cặp thời điểm. Cả hai xử lý song song nên tránh được độ trễ tuần tự của GRU, "
+  "nhưng Transformer thường cần nhiều dữ liệu hơn mức 16 người huấn luyện của đề tài. Nhóm chưa cài đặt hai hướng này và để lại cho phần phát triển. "
+  "Thay vào đó, nhóm bổ sung một mốc so sánh cổ điển: SVM và Logistic Regression trên 561 đặc trưng thủ công mà Anguita và cộng sự [2] công bố cùng "
+  "bộ dữ liệu, chạy trên cùng cách chia theo người (mục 4.11.1).")
 H("2.5. Phương pháp đối chứng và ablation")
 P("Khi so mô hình có GRU với mô hình không có GRU, hai yếu tố thay đổi cùng lúc: cơ chế xử lý tuần tự và số tham số (37.318 so với 12.358). "
   "Nếu F tốt hơn M0, chưa thể nói lợi ích đến từ hồi tiếp hay chỉ từ việc có nhiều tham số hơn. Đối chứng M1 giải quyết điều này: M1 thay GRU bằng "
@@ -551,7 +638,7 @@ H1("Dữ liệu và phương pháp")
 H("3.1. Bộ dữ liệu UCI HAR")
 P("Bộ Human Activity Recognition Using Smartphones [1] được công bố trên kho UCI Machine Learning Repository theo giấy phép CC BY 4.0. "
   "Ba mươi tình nguyện viên đeo điện thoại ở hông và thực hiện sáu hoạt động. Tín hiệu được lấy mẫu 50 Hz, chia thành cửa sổ 2,56 giây "
-  "chồng lấp 50%, tổng cộng 10.299 cửa sổ có nhãn [2]. Nhóm dùng 9 kênh tín hiệu trong thư mục Inertial Signals và không dùng bảng 561 đặc trưng thủ công.")
+  "chồng lấp 50%, tổng cộng 10.299 cửa sổ có nhãn [2]. Các mô hình học sâu dùng 9 kênh tín hiệu trong thư mục Inertial Signals; bảng 561 đặc trưng thủ công chỉ dùng cho baseline cổ điển ở mục 4.11.1.")
 TABLE("Thông tin bộ dữ liệu", ["Thuộc tính", "Giá trị"], [
     ("Nguồn", "UCI Machine Learning Repository, DOI 10.24432/C54S4K"),
     ("Giấy phép", "CC BY 4.0"),
@@ -597,7 +684,7 @@ P("Quy tắc sử dụng tập kiểm tra được cố định trước: tập 
   "Mười lăm checkpoint chính được khóa bằng mã băm SHA-256 và quyết định chọn checkpoint demo được commit trước khi chấm test.")
 H("3.3.3. Chuẩn hóa", 3)
 P("Mỗi kênh c được chuẩn hóa bằng trung bình μ_c và độ lệch chuẩn σ_c tính trên toàn bộ cửa sổ của 16 người huấn luyện:")
-EQ("x'_c(t) = (x_c(t) − μ_c) / max(σ_c, 10⁻⁸)", "(3.1)")
+EQ("x′_c(t) = (x_c(t) − μ_c) / max(σ_c, 10⁻⁸)", "(3.1)")
 P("Cùng bộ tham số được áp dụng cho tập xác thực và tập kiểm tra. Sau chuẩn hóa, trung bình và độ lệch chuẩn của từng kênh trên tập huấn luyện "
   "được kiểm tra lại với sai số tuyệt đối tối đa 10⁻⁶. Nhóm không dùng tăng cường dữ liệu để các cấu hình chỉ khác nhau ở thành phần đang được kiểm tra.")
 H("3.4. Kiến trúc mô hình")
@@ -632,10 +719,10 @@ TABLE("Cấu hình huấn luyện dùng chung", ["Thành phần", "Giá trị"],
     ("Kích thước lô", "128, chỉ xáo trộn tập huấn luyện"),
     ("Bộ lập lịch", "ReduceLROnPlateau theo Macro-F1 xác thực, mode max, factor 0,5, patience 3"),
     ("Dừng sớm", "Sau 8 epoch không cải thiện Macro-F1 xác thực"),
-    ("Trần epoch", "60 cho lượt chính, 20 cho lượt dò"),
+    ("Trần epoch", "60 cho lượt chính, 20 cho lượt dò, 100 cho đợt bổ sung"),
     ("Giới hạn gradient", "Chuẩn L2 không vượt quá 1"),
     ("Chọn checkpoint", "Epoch có Macro-F1 xác thực cao nhất; nếu bằng nhau chọn epoch sớm hơn"),
-    ("Seed", "17 cho lượt dò; 38, 53, 91 cho lượt chính"),
+    ("Seed", "17 cho lượt dò; 38, 53, 91 cho lượt chính; thêm 64, 77 ở đợt bổ sung"),
     ("Lưu trữ", "Trọng số, trạng thái optimizer, scheduler, RNG và log mỗi epoch, cho phép tiếp tục khi bị ngắt"),
 ], widths=[4.5, 11.5])
 P("Với cùng một seed, F, A1 và A2 dùng cùng trọng số khởi tạo và cùng thứ tự mini-batch. Nhờ vậy, chênh lệch giữa chúng không đến từ khởi tạo. "
@@ -648,7 +735,7 @@ H("3.7. Độ đo đánh giá")
 P("Với mỗi lớp c, precision P_c là tỷ lệ dự đoán đúng trong số cửa sổ được dự đoán là c, recall R_c là tỷ lệ cửa sổ của lớp c được nhận đúng:")
 EQ("F1_c = 2 · P_c · R_c / (P_c + R_c)", "(3.3)")
 EQ("Macro-F1 = (1/6) Σ_c F1_c,     Balanced accuracy = (1/6) Σ_c R_c", "(3.4)")
-P("Macro-F1 là độ đo chính. Kết quả mỗi cấu hình là trung bình ± độ lệch chuẩn mẫu qua 3 seed. Chênh lệch giữa hai cấu hình được ghép theo seed: "
+P("Macro-F1 là độ đo chính. Kết quả mỗi cấu hình là trung bình ± độ lệch chuẩn mẫu qua 3 seed, hoặc 5 seed ở đợt bổ sung. Chênh lệch giữa hai cấu hình được ghép theo seed: "
   "Δ_s = F1(F, s) − F1(đối chứng, s), sau đó lấy trung bình ba giá trị Δ_s.")
 P("Để mô tả mức biến thiên do chọn người kiểm tra, nhóm dùng bootstrap ghép cặp theo người: rút có hoàn lại 9 mã người từ 9 người kiểm tra, giữ toàn bộ "
   "cửa sổ của người được rút, tính Δ trung bình trên mẫu đó cho cả hai mô hình, lặp 2.000 lần với seed 38 và lấy phân vị 2,5% và 97,5%. "
@@ -656,7 +743,7 @@ P("Để mô tả mức biến thiên do chọn người kiểm tra, nhóm dùng
 P("Chi phí được đo bằng số tham số, thời gian huấn luyện và độ trễ suy luận. Độ trễ đo trên CPU một luồng, batch 1, mô hình ở chế độ eval và "
   "inference_mode, làm nóng 50 lượt rồi đo 1.000 lượt; báo cáo trung vị và phân vị 95.")
 H("3.8. Ma trận thí nghiệm")
-TABLE("Ma trận RQ và thí nghiệm", ["Thí nghiệm", "Thay đổi duy nhất", "Giữ cố định", "Độ đo", "RQ"], [
+TABLE("Ma trận RQ và thí nghiệm", ["Thí nghiệm", "Thay đổi", "Giữ cố định", "Độ đo", "RQ"], [
     ("Dò cấu hình (12 lượt)", "lr và dropout", "Split, scaler, seed 17, trần 20 epoch", "Macro-F1 xác thực", "Chọn cấu hình"),
     ("M0 × 3 seed", "Khối tổng hợp: GAP", "Split, scaler, lr, dropout, trần 60, seed", "Macro-F1 test, độ trễ", "RQ1"),
     ("M1 × 3 seed", "Khối tổng hợp: Conv 1×1 + GAP", "Như trên", "Macro-F1 test, độ trễ", "RQ1"),
@@ -664,6 +751,10 @@ TABLE("Ma trận RQ và thí nghiệm", ["Thí nghiệm", "Thay đổi duy nhấ
     ("A1 × 3 seed", "Bỏ 3 kênh con quay", "Kiến trúc F, khởi tạo, thứ tự lô", "Macro-F1, F1 theo lớp", "RQ2a"),
     ("A2 × 3 seed", "Bỏ 3 kênh gia tốc toàn phần", "Kiến trúc F, khởi tạo, thứ tự lô", "Macro-F1, F1 theo lớp", "RQ2b"),
     ("Huấn luyện lại (27 lượt)", "Không đổi, chạy lại từ đầu", "Toàn bộ quy trình", "Độ ổn định của Δ", "RQ1, RQ2"),
+    ("Bổ sung: 25 lượt CPU tất định", "Thêm seed 64, 77; trần 100 epoch", "lr, dropout, quy tắc chọn checkpoint", "Δ, bootstrap", "RQ1, RQ2"),
+    ("A3 × 5 seed", "Che 3 kênh gia tốc cơ thể", "Cùng thiết lập với F trên CPU", "Δ, F1 theo lớp", "Khám phá"),
+    ("Bổ sung: baseline cổ điển", "561 đặc trưng thay tín hiệu thô", "Cách chia theo người", "Macro-F1 kiểm tra", "Mốc so sánh"),
+    ("Bổ sung: saliency", "Không huấn luyện thêm", "3 checkpoint F đợt chính", "Tỷ lệ theo kênh", "RQ2"),
 ], widths=[3.6, 3.8, 4.4, 3, 1.8], align="llllc")
 
 # ====================================================================== CHƯƠNG 4
@@ -675,6 +766,8 @@ TABLE("Môi trường thực nghiệm", ["Thành phần", "Cấu hình"], [
     ("Đo độ trễ", "CPU của cùng máy, 1 luồng, batch 1"),
     ("Số lượt huấn luyện", "54 lượt: 2 đợt × (12 lượt dò + 15 lượt chính)"),
     ("Thời gian một lượt chính", "Khoảng 2 đến 13 giây tùy cấu hình"),
+    ("Đợt bổ sung CPU", f"25 lượt trên CPU 4 luồng, Python 3.14, PyTorch 2.14, bật chế độ tất định. Mỗi lượt mất {min(float(r['epoch_seconds']) for r in CPUR):.0f} đến {max(float(r['epoch_seconds']) for r in CPUR):.0f} giây."),
+    ("Khám phá A3", "5 lượt che gia tốc cơ thể, cùng cấu hình với F của đợt CPU."),
 ], widths=[5, 11])
 H("4.2. Kết quả dò siêu tham số")
 P("Tổ hợp lr 0,001 và dropout 0,3 đạt điểm trung bình cao nhất, 0,96950. Tổ hợp đứng thứ hai (lr 0,001, dropout 0,1) đạt 0,96899, "
@@ -684,9 +777,9 @@ FIGURE("f05_pilot", "Macro-F1 xác thực của 12 lượt dò; vùng tô xám l
 P("Hình 4.1 còn cho thấy một hiện tượng sẽ lặp lại ở các lượt chính: trên tập xác thực, M0 luôn cao nhất và F luôn thấp nhất, ở mọi tổ hợp siêu tham số.")
 H("4.3. Quá trình huấn luyện")
 FIGURE("f06_duong_hoc", "Macro-F1 xác thực theo epoch của 15 lượt chính; chấm đen là epoch được chọn", 16)
-P("M0 và M1 đạt Macro-F1 xác thực cao nhất rất sớm, ở epoch 2 hoặc 3, rồi dừng sau 10 đến 11 epoch. F và A1 cần 5 đến 19 epoch. "
+P("M0 và M1 đạt Macro-F1 xác thực cao nhất rất sớm, ở epoch 2 hoặc 3, rồi dừng sau 10 đến 11 epoch. F chọn epoch 5 đến 12, A1 từ 2 đến 19. "
   "A2 học chậm hơn hẳn: epoch được chọn là 43, 56 và 49, và lượt seed 53 chạy hết trần 60 epoch. Như vậy A2 có thể chưa hội tụ hoàn toàn, "
-  "nên mức giảm của A2 ở mục 4.6 có thể bị phóng đại một phần.")
+  "nên nhóm đối chiếu thêm điểm xác thực trước và sau epoch 60 trên cùng lịch sử học ở mục 4.11.2.")
 FIGURE("f07_loss_F38", "Loss và Macro-F1 xác thực của lượt F seed 38", 13)
 P("Ở lượt F seed 38, loss huấn luyện tiếp tục giảm sau epoch 11, trong khi Macro-F1 xác thực giảm từ 0,9608 xuống 0,9506 ở epoch 19. "
   "Quy tắc dừng sớm giữ checkpoint epoch 11. Tại epoch được chọn của seed 38 và 91, loss xác thực của F (0,16 và 0,18) cao hơn loss huấn luyện (0,11 và 0,12), "
@@ -715,7 +808,7 @@ FIGURE("f08_ket_qua_test", "Macro-F1 trên tập kiểm tra theo cấu hình, đ
 P("Thứ tự trên tập kiểm tra đảo ngược so với tập xác thực: F cao nhất, tiếp theo là M1 rồi M0. Mức giảm từ xác thực sang kiểm tra cũng khác nhau: "
   "M0 giảm 0,077, M1 giảm 0,066, còn F chỉ giảm 0,035. Một cách giải thích là M0 và M1 được chọn ở epoch 2 đến 3, khi mô hình phù hợp tốt với 5 người "
   "xác thực nhưng chưa học đủ để tổng quát sang 9 người khác. Năm người là một mẫu nhỏ, nên việc chọn epoch theo tập xác thực có độ nhiễu đáng kể. "
-  "Đây là một hạn chế của thiết kế, sẽ được kiểm tra thêm ở phần bổ sung (mục 5.4).")
+  "Đây là một hạn chế của thiết kế, được kiểm tra thêm bằng 5 seed ở mục 4.11.2.")
 P("F cũng có độ lệch chuẩn lớn nhất trong ba kiến trúc (0,0182 so với 0,0052 của M0). Seed 53 của F chọn checkpoint ở epoch 5 và đạt 0,8984, "
   "thấp hơn hai seed còn lại khoảng 0,03. Tương tự, A1 seed 53 chọn epoch 2 và đạt 0,8661. Các lượt chọn checkpoint sớm đều cho điểm test thấp hơn.")
 H("4.6. Ablation và chênh lệch ghép cặp")
@@ -744,14 +837,21 @@ H("4.7.2. Lỗi theo người", 3)
 FIGURE("f12_theo_nguoi", "Macro-F1 theo từng người kiểm tra (trung bình 3 seed)", 15)
 P("Kết quả theo người cho thấy điểm trung bình che giấu sự chênh lệch lớn. F đạt Macro-F1 1,000 với người 24 và 0,994 với người 12, nhưng chỉ "
   "0,751 với người 9 và 0,689 với người 10. Hai người này đóng góp 582 trong 2.947 cửa sổ (20%) nhưng chiếm 448 trong 715 lỗi của F qua ba seed (63%). "
-  "Ở người 10, M1 (0,709) và cả A2 (0,737) cao hơn F. Như vậy khó khăn chính của bài toán là một số ít người có cách thực hiện tư thế khác với "
-  "16 người huấn luyện, chứ không phải lỗi phân bố đều.")
+  "Ở người 10, M1 (0,709) và cả A2 (0,737) cao hơn F.")
+FIGURE("f17_loi_nguoi_9_10", "Số dự đoán của F qua 3 seed. Màu đậm hơn khi tỷ lệ trong hàng cao hơn", 16)
+p9, p10 = ERRORS[9], ERRORS[10]
+P(f"Ở người 9, trong {p9['errors']} lỗi có {p9['sit_stand']} lần nhầm giữa ngồi và đứng. "
+  f"Đáng chú ý, {p9['standing_as_sitting']} trong 135 dự đoán cho nhãn đứng chuyển thành ngồi. "
+  f"Ở người 10, cặp này chiếm {p10['sit_stand']} trong {p10['errors']} lỗi. Trong {p10['other_errors']} lỗi còn lại, "
+  f"riêng chiều lên cầu thang thành xuống cầu thang chiếm {p10['upstairs_as_downstairs']} lần. "
+  "Vì vậy, cải thiện phân biệt tư thế chỉ giải quyết được một phần sai số ở người 10.")
+P("Mỗi cửa sổ được dự đoán ba lần, mỗi seed một lần. Các số đếm mô tả lỗi trên hai người được chọn sau khi xem kết quả. "
+  "Bộ dữ liệu thiếu phép đo độc lập về tư thế và độ nghiêng khi đeo máy nên nhóm chỉ xem đó là các giả thuyết cần kiểm tra.")
 H("4.7.3. Một ví dụ cụ thể", 3)
 FIGURE("f14_vi_du_loi", "Gia tốc toàn phần của hai cửa sổ cùng nhãn đứng: một bị nhầm, một được nhận đúng", 16)
 P("Dòng 305 của tập kiểm tra thuộc người 4, nhãn đứng. F seed 38 và 53 nhận thành ngồi, seed 91 nhận đúng. Dòng 1 thuộc người 2, cùng nhãn đứng, "
-  "được cả ba seed nhận đúng. Cả hai cửa sổ đều gần như phẳng, khác nhau chủ yếu ở mức của trục y và z. Với tư thế tĩnh, mô hình chỉ có thể dựa "
-  "vào hướng đặt máy; khi người dùng đứng với máy hơi nghiêng, tín hiệu tiến gần vùng của tư thế ngồi. Điều này giải thích vì sao bỏ gia tốc "
-  "toàn phần làm hai lớp này giảm mạnh nhất.")
+  "được cả ba seed nhận đúng. Cả hai cửa sổ đều gần như phẳng, khác nhau chủ yếu ở mức của trục y và z. "
+  "Hướng đặt máy có thể ảnh hưởng đến thành phần trọng trường trên từng trục. Cần đo hướng đặt máy để kiểm tra giả thuyết này.")
 H("4.8. Chất lượng và chi phí")
 FIGURE("f13_chat_luong_do_tre", "Macro-F1 và độ trễ trung vị trên CPU; kích thước điểm tỷ lệ với số tham số", 13)
 P("F chậm hơn M0 5,05 lần và chậm hơn M1 3,94 lần khi suy luận một cửa sổ, vì GRU phải xử lý tuần tự 64 bước, còn GAP và tích chập 1×1 "
@@ -774,59 +874,162 @@ P("Kết luận về gia tốc toàn phần giữ nguyên ở cả hai đợt. N
   "quá trình huấn luyện chứ không phải của dữ liệu. Nhóm giữ kết quả đợt chính làm kết quả báo cáo vì đó là các checkpoint đã khóa trước khi mở test, "
   "và dùng đợt huấn luyện lại để đánh giá độ tin cậy của từng kết luận.")
 H("4.10. Kiểm chứng độc lập")
-P("Để chắc chắn bảng kết quả được tạo từ đúng mô hình mô tả trong đề cương, nhóm viết lại cả năm kiến trúc trong một tệp riêng, không dùng mã "
-  "huấn luyện gốc, rồi nạp 15 checkpoint ở chế độ strict. Tệp này cũng tự chia lại dữ liệu và tính lại tham số chuẩn hóa.")
+P("Nhóm dựng lại mô hình trong verify_checkpoints.py, đọc dữ liệu gốc và chia lại theo người. "
+  "Bộ kiểm chứng tự tính thống kê chuẩn hóa, nạp trọng số theo tên và kích thước từng lớp, "
+  "rồi đối chiếu nhãn dự đoán ở từng dòng và Macro-F1. Phạm vi gồm 15 checkpoint chính, 25 checkpoint CPU và 5 checkpoint A3.")
 TABLE("Kết quả kiểm chứng độc lập", ["Hạng mục kiểm tra", "Kết quả"], [
     ("Chia tập theo người so với split_manifest.json", "Khớp"),
     ("Mean và std chuẩn hóa", "Sai lệch lớn nhất 0"),
-    ("Mã SHA-256 của 15 checkpoint", "15/15 khớp"),
-    ("Số tham số so với đề cương", "Khớp cả 5 cấu hình"),
+    ("Mã SHA-256 so với từng bảng khóa", "45/45 khớp"),
+    ("Số tham số theo cấu hình", "45/45 khớp"),
+    ("Dự đoán trên 2.947 cửa sổ mỗi lượt", f"{CHECK['so_du_doan']:,} dự đoán khớp".replace(",", ".")),
     ("Macro-F1 test tính lại so với bảng kết quả", "Sai lệch lớn nhất 0"),
-    ("Unit test (số tham số, kích thước, che kênh, chia tập)", "18/18 đạt"),
+    ("Unit test (số tham số, kích thước, che kênh, chia tập)", "22/22 đạt"),
 ], widths=[9, 6], align="lc")
-H("4.11. Trả lời các câu hỏi nghiên cứu")
-P("**RQ1. Chưa được ủng hộ.** F có Macro-F1 trung bình cao nhất, hơn M0 0,0143 và hơn M1 0,0083. Tuy nhiên F thua cả hai đối chứng ở seed 53, "
-  "chênh lệch với M1 có khoảng bootstrap chứa 0, và khi huấn luyện lại thì F thấp hơn M1. Kết quả không đủ để khẳng định khối GRU cải thiện "
-  "nhận dạng người mới khi đã kiểm soát số tham số, trong khi chi phí suy luận tăng khoảng 4 đến 5 lần.")
-P("**RQ2b. Được ủng hộ.** Bỏ gia tốc toàn phần làm Macro-F1 giảm 0,0799 ở đợt chính và 0,0887 khi huấn luyện lại, dương ở mọi seed. Mức giảm tập "
-  "trung ở ngồi, đứng và nằm, phù hợp với vai trò của trọng trường trong việc xác định tư thế. Vì A2 có lượt chạm trần epoch, độ lớn của mức giảm "
-  "cần được xác nhận thêm.")
-P("**RQ2a. Đạt tiêu chí ở đợt chính nhưng chưa ổn định.** Bỏ con quay làm Macro-F1 giảm 0,0205 ở đợt chính, nhưng chỉ còn 0,0049 khi huấn luyện lại. "
-  "Nhóm kết luận con quay có đóng góp cho các hoạt động di chuyển, còn độ lớn của đóng góp chưa xác định được với số seed hiện có.")
-H("4.12. Ứng dụng minh họa")
-P("Ứng dụng Streamlit nhận một tệp CSV 128 dòng, 9 cột theo đúng thứ tự kênh của UCI HAR. Ứng dụng kiểm tra cấu trúc tệp, áp dụng tham số chuẩn hóa "
-  "của tập huấn luyện, chạy checkpoint M0 seed 91 trên CPU, rồi hiển thị hoạt động dự đoán, tín hiệu theo từng nhóm kênh và điểm softmax của sáu lớp. "
-  "Checkpoint này được chọn vì có Macro-F1 xác thực cao nhất (0,9890) trong 15 lượt chính, trước khi mở tập kiểm tra.")
-FIGURE("f15_demo", "Ứng dụng dự đoán một cửa sổ của người 23 trong tập xác thực", 11)
-P("Ví dụ trong Hình 4.11 là dòng 4695 của tập train chính thức, thuộc người 23. Nhãn thật là đứng, ứng dụng dự đoán ngồi với điểm 0,61, đứng 0,35. "
-  "Đây là một lỗi thật thuộc đúng cặp nhầm lẫn phổ biến nhất. Điểm softmax chưa được hiệu chuẩn nên chỉ thể hiện thứ tự ưu tiên giữa các lớp. "
-  "Ứng dụng chỉ minh họa suy luận ngoại tuyến; một ứng dụng điện thoại thực tế còn cần thu tín hiệu liên tục và xử lý giống quy trình của UCI HAR.")
+H("4.11. Thực nghiệm bổ sung")
+P("Sau khi đánh giá bộ mô hình đã khóa, nhóm kiểm tra thêm ba mô hình cổ điển, độ ổn định trên CPU, phân bố saliency "
+  "và tác động của gia tốc cơ thể. Các phân tích này giữ nguyên tiêu chí và kết quả chính đã trình bày ở mục 4.5 và 4.6.")
+H("4.11.1. Baseline học máy cổ điển", 3)
+P("Bộ UCI HAR công bố sẵn 561 đặc trưng tính từ cùng các cửa sổ, gồm thống kê miền thời gian, miền tần số và góc giữa trọng trường với các trục [2]. "
+  "Nhóm huấn luyện ba bộ phân loại trên các đặc trưng này: Logistic Regression, SVM tuyến tính và SVM nhân RBF. Đặc trưng được chuẩn hóa bằng thống kê "
+  "của 16 người huấn luyện; siêu tham số C, và gamma với SVM RBF, được chọn bằng Macro-F1 trên 5 người xác thực, giống cách chọn của mô hình học sâu.")
+TABLE("Baseline cổ điển trên 561 đặc trưng, so với F CNN-GRU", ["Mô hình", "Siêu tham số", "Macro-F1 xác thực", "Macro-F1 kiểm tra", "Bootstrap 95%", "Lỗi ngồi, đứng"], [
+    *[(BN[m_], par(m_), num(BL[m_]["val_macro_f1"]), num(BL[m_]["test_macro_f1"]), ci(BL[m_]["lower95"], BL[m_]["upper95"]),
+       BL[m_]["sit_stand_errors"]) for m_ in ("LogReg", "LinearSVM", "RBF-SVM")],
+    ("F CNN-GRU, trung bình 3 seed", "lr 0,001, dropout 0,3", num(F_MAIN_VAL), num(F_MAIN_TEST), "", str(F_SITSTAND)),
+], widths=[3.6, 3.3, 2.2, 2.2, 3.7, 1.8], align="llcccc", bold_row=list(BL).index(best_bl))
+assert all(float(r_["test_macro_f1"]) > F_MAIN_TEST for r_ in BL.values())
+P(f"{BN[best_bl]} đạt Macro-F1 {num(BL[best_bl]['test_macro_f1'])}, cao hơn F "
+  f"{num(float(BL[best_bl]['test_macro_f1']) - F_MAIN_TEST, 3)}. Mô hình nhầm ngồi và đứng "
+  f"{BL[best_bl]['sit_stand_errors']} lần, so với trung bình {F_SITSTAND} lần mỗi seed của F. "
+  "Các góc liên quan đến trọng trường trong bộ đặc trưng có thể giúp phân biệt tư thế. "
+  "Để kiểm tra giả thuyết này, cần giữ cố định bộ phân loại và so sánh khi có và khi bỏ các đặc trưng góc.")
+P(f"Độ trễ trung vị của SVM tuyến tính là {num(lin['median_ms'], 2)} ms trên mỗi cửa sổ đã có sẵn 561 đặc trưng. "
+  "So sánh này dùng cùng tập người nhưng khác biểu diễn đầu vào. Chi phí lọc tín hiệu và biến đổi Fourier để tạo "
+  "đặc trưng nằm ngoài phép đo, nên chưa thể kết luận về tốc độ toàn bộ quy trình trên điện thoại.")
+H("4.11.2. Huấn luyện tất định trên CPU với 5 seed", 3)
+assert DET["same_weights"] and DET["same_best_epoch"]
+det_ep = next(r_["best_epoch"] for r_ in CPUR if r_["variant"] == "F" and r_["seed"] == "38")
+hit = sum(int(r_["epochs"]) >= 100 for r_ in CPUR)
+P("Đợt chính chạy trên GPU chưa tất định, và hai lượt A2 có epoch tốt nhất gần trần 60. Nhóm chạy thêm 25 lượt trên CPU với "
+  "torch.use_deterministic_algorithms bật: năm cấu hình, năm seed gồm 38, 53, 91 và hai seed mới 64, 77, trần 100 epoch, giữ nguyên lr 0,001, "
+  "dropout 0,3, quy tắc dừng sớm và quy tắc chọn checkpoint. Để kiểm tra tính tất định, nhóm huấn luyện lại F seed 38 lần thứ hai: trọng số "
+  f"trùng khớp từng giá trị và cùng chọn epoch {det_ep}. " + ("Không lượt nào chạm trần 100 epoch." if hit == 0 else f"{hit} lượt chạm trần 100 epoch."))
+VN = {"M0": "M0 CNN-GAP", "M1": "M1 CNN-MLP-GAP", "F": "F CNN-GRU", "A1": "A1 bỏ con quay", "A2": "A2 bỏ gia tốc toàn phần"}
+TABLE("Kết quả 25 lượt tất định trên CPU, 5 seed", ["Mô hình", "Macro-F1 kiểm tra", "So sánh", "Δ trung bình", "Bootstrap 95%", "Seed dương"], [
+    (VN[v_], f"{num(CPU[v_]['macro_f1'])} ± {num(CPU[v_]['sd'])}",
+     *(("", "", "", "") if v_ == "F" else (f"F − {v_}", num(CMP['F-' + v_]['delta'], 4, True),
+       ci(CMP['F-' + v_]['lower95'], CMP['F-' + v_]['upper95'], True), f"{pos('F-' + v_)}/{len(SEEDS5)}")))
+    for v_ in ("M0", "M1", "F", "A1", "A2")
+], widths=[4.2, 3.2, 1.9, 2.2, 3.6, 1.9], align="lccrcc", bold_row=2)
+d1, d2, dm1 = (float(CMP[k_]["delta"]) for k_ in ("F-A1", "F-A2", "F-M1"))
+neg = sorted(set(neg_seeds("F-A1")) | set(neg_seeds("F-A2")))
+assert float(CMP["F-A1"]["lower95"]) > 0 and float(CMP["F-A2"]["lower95"]) > 0 and abs(dm1) < 0.005
+P(f"Với năm seed, chênh lệch F so với M1 là {num(dm1, 4, True)}, khoảng bootstrap chứa 0. "
+  f"Che con quay làm Macro-F1 giảm trung bình {num(d1)}, còn che gia tốc toàn phần làm giảm {num(d2)}. "
+  f"Cả hai khoảng bootstrap nằm trên 0. Dù vậy, ở seed {', '.join(neg)}, cả hai chênh lệch đều âm. "
+  "Khoảng bootstrap mô tả biến thiên theo người tham gia, còn dấu của từng chênh lệch phản ánh biến thiên theo khởi tạo.")
+assert float(CPUV["M0"]["mean"]) > float(CPUV["F"]["mean"]) and min(float(CPU[v_]["macro_f1"]) for v_ in ("M0", "M1", "F")) == float(CPU["M0"]["macro_f1"])
+P(f"Hiện tượng đảo thứ hạng giữa hai tập ở mục 4.5 lặp lại: trên 5 người xác thực, M0 đạt {num(CPUV['M0']['mean'])} và F {num(CPUV['F']['mean'])}, "
+  "nhưng trên 9 người kiểm tra M0 thấp nhất trong ba kiến trúc. Vì vậy hạn chế của việc chọn epoch bằng 5 người xác thực không phải do một lần chạy cụ thể.")
+P("Để đánh giá trần epoch, nhóm dùng cùng lịch sử huấn luyện A2 trên CPU. Với mỗi seed, nhóm lấy điểm xác thực "
+  "tốt nhất đến epoch 60 và so với điểm tốt nhất đến khi dừng sớm hoặc đạt epoch 100. "
+  "Cách làm này giữ cố định môi trường, thứ tự mẫu và khởi tạo trong mỗi cặp.")
+TABLE("A2 trên CPU, Macro-F1 xác thực tốt nhất theo trần epoch",
+      ["Seed", "Epoch chọn đến 60", "F1 đến 60", "Epoch chọn đến 100", "F1 đến 100", "Chênh lệch"],
+      [(r["seed"], r["best_epoch_60"], num(r["val_60"]), r["best_epoch_100"],
+        num(r["val_100"]), num(r["gain"], 4, True)) for r in CAP],
+      widths=[1.6, 3.2, 2.5, 3.2, 2.5, 2.5], align="cccccc")
+P(f"Hai trong năm seed có điểm xác thực tăng sau epoch 60. Seed 38 tăng {num(CAP[0]['gain'])} và seed 53 tăng "
+  f"{num(CAP[1]['gain'])}. Ba lượt còn lại đạt đỉnh sớm hơn. Chênh lệch F − A2 trên tập kiểm tra là 0,0799 ở đợt chính "
+  f"và {num(d2)} ở đợt CPU. Hai đợt còn khác thiết bị, phiên bản phần mềm, chế độ tất định và số seed nên chưa thể quy "
+  "mức chênh giữa hai đợt cho riêng trần epoch.")
+P("Nhóm huấn luyện lại 25 lượt trong một thư mục trống. Cả 25 mã băm checkpoint, epoch được chọn, "
+  "73.675 dự đoán và bốn phép so sánh bootstrap đều khớp trong cùng môi trường CPU. "
+  "Các lần chạy được đối chiếu trong tệp doi_chieu_cpu.csv.")
+H("4.11.3. Mô hình dựa vào tín hiệu nào", 3)
+P("Để xem F dựa vào kênh nào, nhóm tính saliency kiểu gradient nhân đầu vào: với mỗi cửa sổ kiểm tra, lấy gradient của điểm lớp đúng theo đầu vào, "
+  "nhân với chính đầu vào, lấy trị tuyệt đối rồi cộng theo thời gian. Tỷ lệ của từng kênh được trung bình theo hoạt động và qua ba checkpoint F của đợt chính.")
+FIGURE("f16_saliency", "Tỷ trọng saliency theo kênh và độ lớn theo thời gian của CNN-GRU", 16)
+g = {int(k_): v_ for k_, v_ in SAL["group_share"].items()}
+pc = lambda x_: f"{round(float(x_) * 100)}%"
+ch = {(int(r_["activity"]), r_["channel"]): float(r_["share"]) for r_ in SALC}
+mov = [g[k_] for k_ in (1, 2, 3)]
+rng = lambda key_: f"{round(min(m_[key_] for m_ in mov) * 100)}% đến {round(max(m_[key_] for m_ in mov) * 100)}%"
+P(f"Với ngồi, đứng và nằm, ba kênh gia tốc toàn phần chiếm lần lượt {pc(g[4]['total_acc'])}, "
+  f"{pc(g[5]['total_acc'])} và {pc(g[6]['total_acc'])} tổng độ lớn saliency. Với ba hoạt động di chuyển, "
+  f"gia tốc cơ thể chiếm {rng('body_acc')}, con quay chiếm {rng('body_gyro')}. "
+  "Các tỷ lệ mô tả độ nhạy của điểm lớp thật quanh đầu vào đã chuẩn hóa.")
+lh = SAL["last_half_second_share"]
+P(f"Xét riêng ba kênh gia tốc toàn phần, 25 mẫu cuối (0,5 giây) chiếm {pc(lh['sitting'])} tổng độ lớn saliency "
+  f"trung bình khi ngồi và {pc(lh['standing'])} khi đứng. Cần tính cùng đại lượng trên M0 hoặc che từng đoạn thời gian "
+  "để so sánh phạm vi sử dụng tín hiệu của hai kiến trúc.")
+H("4.11.4. A3 và vai trò của gia tốc cơ thể", 3)
+P("Đây là phân tích khám phá bổ sung sau khi đã xem tập kiểm tra. Nhóm đặt ba kênh gia tốc cơ thể về 0 sau chuẩn hóa "
+  "trong cả huấn luyện, xác thực và kiểm tra. A3 giữ nguyên 37.318 tham số, năm seed và quy trình của F trên CPU. "
+  "Nhóm khóa năm checkpoint theo điểm xác thực trước khi tính chênh lệch với F trên cùng chín người.")
+P(f"A3 đạt Macro-F1 {num(A3['macro_f1'])} ± {num(A3['sd'])}, so với {num(CPU['F']['macro_f1'])} của F. "
+  f"Chênh lệch F − A3 trung bình là {num(A3['delta'])}, khoảng bootstrap ghép cặp 95% "
+  f"{ci(A3['lower95'], A3['upper95'], True)}. Cả năm chênh lệch đều dương, nhỏ nhất ở seed 64 "
+  f"({num(A3['seed_64'])}). Khi huấn luyện lại A3 từ đầu, cả năm mã SHA-256 và 14.735 dự đoán đều khớp. Kết quả cần được xác nhận trên một tập người khác.")
+FIGURE("f18_ablation_cpu", "Chênh lệch F1 theo hoạt động khi che từng nhóm kênh, trung bình năm seed CPU", 16)
+P(f"Che gia tốc cơ thể làm F1 giảm {num(ACTIVITY[0]['F-A3'])} khi đi bộ, {num(ACTIVITY[1]['F-A3'])} khi lên cầu thang "
+  f"và {num(ACTIVITY[2]['F-A3'])} khi xuống cầu thang. Với ngồi và đứng, F1 tăng nhẹ. "
+  "Trong ba nhóm kênh đã xét, che gia tốc toàn phần làm giảm Macro-F1 trung bình nhiều nhất. "
+  "Do hai nhóm gia tốc chứa thông tin chung, các mức giảm đo phần thông tin bổ sung khi vẫn còn sáu kênh khác.")
+H("4.12. Trả lời các câu hỏi nghiên cứu")
+P("**RQ1. Chưa được ủng hộ.** F có Macro-F1 trung bình cao nhất ở đợt chính, hơn M0 0,0143 và hơn M1 0,0083. Tuy nhiên F thua cả hai đối chứng ở seed 53, "
+  "chênh lệch với M1 có khoảng bootstrap chứa 0, khi huấn luyện lại thì F thấp hơn M1, và ở đợt tất định 5 seed F với M1 gần như bằng nhau, chênh −0,0006. "
+  "Kết quả không đủ để khẳng định khối GRU cải thiện nhận dạng người mới khi đã kiểm soát số tham số, trong khi chi phí suy luận tăng nhiều lần. "
+  "Baseline SVM tuyến tính trên đặc trưng thủ công còn cao hơn F 0,037.")
+P("**RQ2b. Được ủng hộ.** Bỏ gia tốc toàn phần làm Macro-F1 giảm 0,0799 ở đợt chính và 0,0887 khi huấn luyện lại, dương ở mọi seed. Ở đợt tất định "
+  "với trần 100 epoch, mức giảm còn 0,0637, khoảng bootstrap nằm trên 0 nhưng có một seed âm nhẹ, −0,0016. Mức giảm tập trung ở ngồi, đứng và nằm, "
+  "phù hợp với tỷ trọng saliency cao của ba kênh gia tốc toàn phần ở các tư thế tĩnh.")
+P("**RQ2a. Đạt tiêu chí ở đợt chính nhưng chưa ổn định.** Bỏ con quay làm Macro-F1 giảm 0,0205 ở đợt chính, chỉ còn 0,0049 khi huấn luyện lại trên GPU, "
+  "và 0,0203 ở đợt tất định 5 seed với khoảng bootstrap [+0,0084; +0,0360] nhưng một seed âm. Nhóm kết luận con quay có đóng góp khoảng 0,02 Macro-F1, "
+  "chủ yếu cho các hoạt động di chuyển, nhưng chưa đạt trọn tiêu chí dương ở mọi seed.")
+H("4.13. Ứng dụng minh họa")
+P("Ứng dụng Streamlit nhận một cửa sổ 128 dòng × 9 kênh theo định dạng UCI HAR, chuẩn hóa bằng thống kê tập huấn luyện "
+  "và chạy đồng thời hai mô hình trên CPU. M0 seed 91 đạt Macro-F1 xác thực cao nhất trong 15 lượt chính (0,9890). "
+  "F seed 38 là checkpoint CNN-GRU dùng trong ví dụ phân tích lỗi. Các biểu đồ hiển thị tín hiệu gốc trước chuẩn hóa.")
+FIGURE("f15_demo", "Hai dự đoán khác nhau cho cùng cửa sổ lên cầu thang của người 23, dòng 4838", 16)
+P("Ở dòng 4838, M0 nhận đúng hoạt động lên cầu thang với điểm 49,7%. F dự đoán đi bộ với điểm 99,6%. "
+  "Điểm softmax cao vẫn có thể đi kèm dự đoán sai. Ở dòng 4695, cả hai mô hình đều nhận đứng thành ngồi.")
+P("Tám ví dụ xác thực được chọn để minh họa sáu hoạt động và hai kiểu lỗi. Khi người dùng tải CSV riêng chỉ chứa tín hiệu, "
+  "ứng dụng hiển thị dự đoán và điểm của từng lớp. Việc chấm đúng sai cần nhãn tham chiếu. Muốn dùng trực tiếp trên điện thoại "
+  "cần bổ sung thu nhận và xử lý tín hiệu tương ứng với UCI HAR.")
 
 # ====================================================================== CHƯƠNG 5
 H1("Kết luận và hướng phát triển")
 H("5.1. Kết luận")
 P("Đề tài xây dựng và đánh giá năm cấu hình CNN 1D trên bài toán nhận dạng sáu hoạt động từ cảm biến điện thoại, với toàn bộ đánh giá đặt trên "
   "người chưa xuất hiện khi huấn luyện. Trên 9 người kiểm tra, mô hình CNN-GRU đạt Macro-F1 0,9194, cao nhất trong ba kiến trúc, nhưng lợi thế "
-  "không ổn định qua các seed và qua lần huấn luyện lại, nên câu hỏi về kiến trúc (RQ1) chưa được ủng hộ. Gia tốc toàn phần là nhóm tín hiệu có "
-  "đóng góp rõ và ổn định nhất (RQ2b), chủ yếu cho các tư thế tĩnh. Đóng góp của con quay (RQ2a) có xuất hiện ở đợt chính nhưng nhỏ dần khi huấn luyện lại.")
+  "không ổn định qua các seed và qua lần huấn luyện lại, nên câu hỏi về kiến trúc (RQ1) chưa được ủng hộ. "
+  "Che gia tốc toàn phần (RQ2b) làm giảm Macro-F1 trung bình nhiều nhất trong ba ablation trên CPU, chủ yếu ở các tư thế tĩnh. "
+  "Đóng góp của con quay (RQ2a) khoảng 0,02 ở đợt chính và đợt tất định 5 seed, "
+  "nhưng chưa dương ở mọi seed.")
+P(f"Ở phân tích khám phá A3, việc bỏ gia tốc cơ thể làm Macro-F1 giảm trung bình {num(A3['delta'])}, "
+  "tập trung ở đi bộ và lên xuống cầu thang. Tỷ trọng saliency cũng thay đổi theo hoạt động. SVM tuyến tính đạt 0,9566 "
+  "với 561 đặc trưng có sẵn. So sánh trên cùng tập người cho thấy giá trị của việc thử thêm cách biểu diễn đầu vào.")
 P("Về mặt thực tiễn, CNN-GAP với 12.358 tham số và độ trễ 0,42 ms là lựa chọn gọn, chỉ kém CNN-GRU khoảng 0,014 Macro-F1. "
   "Lỗi còn lại của mọi mô hình tập trung ở cặp ngồi và đứng, và ở hai trong chín người kiểm tra.")
 H("5.2. Đóng góp")
 P("Đóng góp chính của đề tài nằm ở cách đánh giá: đối chứng M1 cùng quy mô với F để tách tác động của hồi tiếp khỏi số tham số, "
-  "ablation chỉ đổi một nhóm tín hiệu, đánh giá theo người kèm một đợt huấn luyện lại. Script kiểm chứng và unit test giúp kiểm tra lại "
-  "kết quả chính từ checkpoint đã nộp.")
+  "ablation chỉ đổi một nhóm tín hiệu, đánh giá theo người kèm một đợt huấn luyện lại và một đợt tất định 5 seed, so sánh với baseline cổ điển "
+  "trên cùng cách chia. Script kiểm chứng và unit test giúp kiểm tra lại kết quả chính từ checkpoint đã nộp.")
 H("5.3. Hạn chế")
 B(["Chỉ có một cách chia với 9 người kiểm tra và 5 người xác thực. Thứ hạng đảo ngược giữa hai tập cho thấy kết quả còn phụ thuộc vào việc chọn người.",
-   "Huấn luyện trên GPU chưa tất định, nên cùng seed có thể cho checkpoint khác nhau; ba seed chưa đủ để ước lượng chắc chắn các chênh lệch nhỏ.",
-   "A2 có lượt chạy hết trần 60 epoch, nên mức giảm do bỏ gia tốc toàn phần có thể bị đánh giá cao hơn thực tế.",
+   "Kết quả chính huấn luyện trên GPU chưa tất định. Đợt tất định 5 seed được chạy sau khi đã mở tập kiểm tra nên chỉ dùng để đánh giá độ tin cậy, không thay kết quả chính.",
+   "A2 không ổn định: tùy khởi tạo, mô hình có thể học chậm tới gần 90 epoch hoặc kẹt sớm ở Macro-F1 xác thực khoảng 0,78.",
+   "Mô hình học sâu chưa vượt được SVM trên đặc trưng thủ công; nhóm chưa thử đưa đặc trưng góc trọng trường vào mô hình.",
    "Che kênh bằng giá trị 0 không tương đương với một mô hình chỉ nhận 6 kênh; kết quả đo thông tin bổ sung trong thiết kế đã chọn.",
    "Dữ liệu chỉ gồm điện thoại ở hông và 6 hoạt động; kết quả chưa chứng minh khả năng tổng quát sang vị trí đeo, thiết bị hay hoạt động khác.",
    "Điểm softmax của ứng dụng chưa được hiệu chuẩn."])
 H("5.4. Hướng phát triển")
-P("Trước hạn cuối 18/12/2026, nhóm thực hiện các thí nghiệm bổ sung, ghi rõ là bổ sung sau khi đã mở tập kiểm tra và không thay thế kết quả chính:")
-B(["Huấn luyện lại 15 lượt chính ở chế độ tất định trên CPU để loại bỏ dao động do GPU.",
-   "Chạy lại A2 với trần epoch cao hơn để kiểm tra mức giảm khi mô hình hội tụ đầy đủ.",
-   "Phân tích mở rộng: cặp nhầm lẫn theo người, bản đồ saliency trên tín hiệu cho các ca đứng bị nhận thành ngồi."])
+P("Từ kết quả bổ sung, nhóm thấy ba hướng có triển vọng nhất:")
+B(["Kết hợp đặc trưng thủ công với CNN, ví dụ đưa góc giữa trọng trường và các trục vào trước lớp phân loại, để giảm nhầm lẫn ngồi và đứng.",
+   "So sánh trạng thái cuối của GRU với trung bình và attention trên mọi bước, kết hợp che từng đoạn để kiểm tra độ nhạy theo thời gian.",
+   "Thử TCN và Transformer nhỏ, có cùng số tham số với F, trên cùng cách chia và cùng quy trình chọn checkpoint."])
 P("Về lâu dài, đánh giá kiểu leave-one-subject-out trên toàn bộ 30 người sẽ cho ước lượng ổn định hơn so với một cách chia cố định. "
   "Thu thêm dữ liệu ở vị trí túi quần và dùng một bộ dữ liệu bên ngoài sẽ cho biết mô hình có tổng quát được sang điều kiện mới hay không.")
 
@@ -841,6 +1044,11 @@ refs = [
     "[5] PyTorch. torch.nn.GRU, tài liệu chính thức. https://pytorch.org/docs/stable/generated/torch.nn.GRU.html",
     "[6] A. Paszke và cộng sự. PyTorch: An Imperative Style, High-Performance Deep Learning Library. NeurIPS 2019.",
     "[7] F. Pedregosa và cộng sự. Scikit-learn: Machine Learning in Python. Journal of Machine Learning Research, 12, 2825–2830, 2011.",
+    "[8] J. B. Yang, M. N. Nguyen, P. P. San, X. L. Li, S. Krishnaswamy. Deep Convolutional Neural Networks on Multichannel Time Series for Human Activity Recognition. IJCAI 2015, tr. 3995–4001.",
+    "[9] A. Ignatov. Real-time human activity recognition from accelerometer data using Convolutional Neural Networks. Applied Soft Computing, 62, 915–922, 2018.",
+    "[10] N. Y. Hammerla, S. Halloran, T. Plötz. Deep, Convolutional, and Recurrent Models for Human Activity Recognition Using Wearables. IJCAI 2016, tr. 1533–1540.",
+    "[11] S. Bai, J. Z. Kolter, V. Koltun. An Empirical Evaluation of Generic Convolutional and Recurrent Networks for Sequence Modeling. arXiv:1803.01271, 2018.",
+    "[12] A. Vaswani và cộng sự. Attention Is All You Need. NeurIPS 2017.",
 ]
 for r_ in refs:
     p = doc.add_paragraph(r_)
@@ -851,43 +1059,56 @@ page_break()
 doc.add_heading("PHỤ LỤC A. PHÂN CÔNG CÔNG VIỆC", 1)
 chap = "A"
 fig_n = tab_n = 0
-TABLE("Công việc đã thực hiện đến ngày 05/12/2026", ["Hạng mục", "Người thực hiện"], [
+TABLE("Công việc đã thực hiện", ["Hạng mục", "Người thực hiện"], [
     ("Đề cương: bài toán, RQ, thiết kế đối chứng, kế hoạch", "Phan Đồng Minh Quân"),
     ("Dữ liệu, tiền xử lý, chia tập, EDA", "Võ Minh Tiến"),
     ("Cài đặt năm cấu hình, dò siêu tham số, 15 lượt chính", "Võ Minh Tiến"),
     ("Đánh giá trên tập kiểm tra, bootstrap, độ trễ, đợt huấn luyện lại", "Võ Minh Tiến"),
-    ("Ứng dụng Streamlit", "Võ Minh Tiến"),
-    ("Kiểm chứng độc lập 15 checkpoint, unit test", "Phan Đồng Minh Quân"),
+    ("Bản đầu của ứng dụng Streamlit và tài liệu trình bày", "Võ Minh Tiến"),
+    ("Kiểm chứng 45 checkpoint, kiểm thử và tái lập đợt CPU", "Phan Đồng Minh Quân"),
     ("Hồ sơ: README, nhật ký thực nghiệm, báo cáo, slide, poster và hình", "Phan Đồng Minh Quân"),
+    ("Bổ sung: 25 lượt tất định trên CPU, baseline cổ điển, saliency", "Phan Đồng Minh Quân"),
+    ("A3, phân tích lỗi và trần epoch, nâng cấp demo, video và báo cáo", "Phan Đồng Minh Quân"),
 ], widths=[11, 5])
-P("Phân công đến hạn cuối và tỷ lệ đóng góp của từng thành viên được ghi trong THANH_VIEN.md và sheet Ke_hoach của nhật ký thực nghiệm; "
-  "tỷ lệ phần trăm được chốt ở bản nộp cuối kỳ.")
-doc.add_heading("PHỤ LỤC B. CÔNG CỤ AI VÀ NGUỒN BÊN NGOÀI", 1)
+TABLE("Tỷ lệ đóng góp", ["Họ tên", "MSSV", "Vai trò", "Đóng góp"], [
+    ("Phan Đồng Minh Quân", "3123580038", "Nhóm trưởng", "50%"),
+    ("Võ Minh Tiến", "3123580053", "Thành viên", "50%"),
+    ("Tổng", "", "", "100%"),
+], widths=[5.5, 3, 4, 3], align="lccc")
+P("Chi tiết nhiệm vụ và nguồn minh chứng được ghi trong THANH_VIEN.md và trang Ke_hoach của nhật ký thực nghiệm.")
+doc.add_heading("PHỤ LỤC B. CÔNG CỤ AI VÀ NGUỒN BÊN NGOÀI", 1).paragraph_format.page_break_before = True
 chap = "B"
 tab_n = 0
-P("Nhóm dùng công cụ AI để làm nhanh các việc lặp lại và đỡ thao tác thủ công. Các việc chính do hai thành viên thực hiện: "
-  "Quân đặt bài toán, câu hỏi nghiên cứu, thiết kế đối chứng, kiểm chứng kết quả và viết báo cáo; Tiến xử lý dữ liệu, cài đặt mô hình, "
-  "chạy thực nghiệm, đánh giá trên tập kiểm tra và làm ứng dụng minh họa.")
+P("Nhóm sử dụng công cụ AI trong lập trình, thực thi mã, phân tích kết quả, soạn thảo và kiểm tra tài liệu. "
+  "Bảng dưới đây ghi phạm vi hỗ trợ theo từng thành viên.")
 TABLE("Công cụ AI đã sử dụng", ["Thành viên", "Công cụ", "Dùng để"], [
     ("Võ Minh Tiến", "Codex", "Hỗ trợ viết mã, sửa lỗi, viết script chạy hàng loạt các lượt huấn luyện"),
     ("Phan Đồng Minh Quân", "ChatGPT", "Tra cứu và góp ý câu chữ khi soạn đề cương"),
-    ("Phan Đồng Minh Quân", "Claude", "Hỗ trợ viết script kiểm tra, vẽ hình, trình bày và định dạng báo cáo, slide, poster"),
+    ("Phan Đồng Minh Quân", "Claude", "Hỗ trợ viết script kiểm tra và chạy thực nghiệm bổ sung, vẽ hình, định dạng báo cáo, slide, poster"),
+    ("Phan Đồng Minh Quân", "Codex", "Rà soát và sửa mã, huấn luyện A3 và chạy lại CPU, phân tích lỗi, soạn nội dung, cập nhật báo cáo, slide, poster, Excel, ứng dụng và video"),
 ], widths=[4.5, 3.5, 8])
-P("Mã và văn bản có hỗ trợ của AI đều được thành viên phụ trách đọc lại, chạy thử và chỉnh sửa. Mọi số liệu được tạo từ mã nguồn trong repo "
-  "và được kiểm tra lại bằng scripts/verify_checkpoints.py. Không dùng trọng số pretrained. "
-  "Nhóm hiểu và chịu trách nhiệm về toàn bộ mã nguồn, thiết kế thí nghiệm và kết luận trong báo cáo.")
-doc.add_heading("PHỤ LỤC C. TÁI LẬP KẾT QUẢ", 1)
+P("Bộ kiểm chứng độc lập đối chiếu 45 checkpoint học sâu với các dự đoán đã lưu. Ba mô hình cổ điển và saliency có "
+  "mã tái lập và bảng kết quả riêng. Các mô hình học sâu được huấn luyện từ đầu. Các nguồn dữ liệu và tài liệu liên quan "
+  "được liệt kê ở phần tài liệu tham khảo và trong AI_USAGE.md.")
+doc.add_heading("PHỤ LỤC C. TÁI LẬP KẾT QUẢ", 1).paragraph_format.page_break_before = True
 chap = "C"
 tab_n = 0
-TABLE("Lệnh chạy lại từ thư mục PROJECT_CK", ["Bước", "Lệnh"], [
+P("Chạy từng lệnh từ thư mục gốc sau khi giải nén. Dùng thư mục đầu ra mới để huấn luyện từ đầu. "
+  "Tùy chọn --resume ở bước CPU và A3 chỉ dùng khi tiếp tục một đợt đang dở.")
+TABLE("Các lệnh kiểm tra và tái lập", ["Bước", "Lệnh"], [
     ("Cài đặt", "pip install -r requirements.txt"),
     ("Tải dữ liệu", "python scripts/download_data.py"),
     ("Unit test", "python -m pytest -q tests"),
-    ("Kiểm chứng 15 checkpoint", "python scripts/verify_checkpoints.py \"data/UCI HAR Dataset\" experiments/kiem_chung_doc_lap"),
+    ("Kiểm chứng 45 checkpoint", 'python scripts/verify_checkpoints.py "data/UCI HAR Dataset" experiments/reproduction/verify'),
     ("Giai đoạn 1", "python scripts/phase1.py \"data/UCI HAR Dataset\" experiments/reproduction"),
     ("Giai đoạn 2", "python scripts/phase2.py \"data/UCI HAR Dataset\" experiments/reproduction/phase2 --manifest experiments/reproduction/split_manifest.json"),
     ("Giai đoạn 3", "python scripts/evaluate_test.py \"data/UCI HAR Dataset\" experiments/reproduction/test --phase2 experiments/reproduction/phase2 --manifest experiments/reproduction/split_manifest.json"),
-    ("Vẽ hình", "python scripts/make_figures.py . bao_cao/hinh"),
+    ("CPU, 5 seed", 'python scripts/phase4_bo_sung.py "data/UCI HAR Dataset" experiments/reproduction/bo_sung_cpu'),
+    ("Đối chiếu CPU", "python scripts/compare_cpu.py experiments/reproduction/bo_sung_cpu experiments/reproduction/verify"),
+    ("Khám phá A3", 'python scripts/ablation_a3.py "data/UCI HAR Dataset" experiments/reproduction/ablation_a3'),
+    ("Baseline cổ điển", 'python scripts/baseline_co_dien.py "data/UCI HAR Dataset" experiments/reproduction/baseline_co_dien'),
+    ("Saliency", 'python scripts/saliency.py "data/UCI HAR Dataset" experiments/reproduction/saliency experiments/reproduction/hinh'),
+    ("Phân tích bổ sung", "python scripts/phan_tich_bo_sung.py experiments/reproduction/phan_tich experiments/reproduction/hinh"),
     ("Ứng dụng", "python -m streamlit run demo/app.py"),
 ], widths=[3.5, 12.5])
 

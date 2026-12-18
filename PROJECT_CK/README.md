@@ -1,8 +1,9 @@
-# Nhận dạng hoạt động từ cảm biến điện thoại bằng CNN-GRU
+# Nhận dạng hoạt động người từ cảm biến điện thoại bằng CNN-GRU
 
 **Đánh giá trên người dùng mới và vai trò của từng nhóm tín hiệu**
 
 Đồ án cuối kỳ môn Học sâu, Lớp DDU1231, **Nhóm 20**, Trường Đại học Sài Gòn
+
 Giảng viên hướng dẫn: TS. Đỗ Như Tài
 
 | Thành viên | MSSV | Vai trò |
@@ -10,9 +11,20 @@ Giảng viên hướng dẫn: TS. Đỗ Như Tài
 | Phan Đồng Minh Quân | 3123580038 | Nhóm trưởng |
 | Võ Minh Tiến | 3123580053 | Thành viên |
 
-> **Cập nhật 05/12/2026.** Đã hoàn thành dữ liệu, 12 lượt pilot, 15 lượt chính, đánh giá test, kiểm chứng độc lập và demo. Các việc còn lại đến hạn cuối 18/12/2026 nằm ở [mục 9](#9-việc-còn-lại-đến-18122026).
+**Bản cuối kỳ 18/12/2026** · [Báo cáo](bao_cao/Bao_cao_Nhom20.pdf) · [Slide](trinh_bay/Slide_Nhom20.pdf) · [Poster A1](trinh_bay/Poster_Nhom20.pdf) · [Video demo](demo/Demo_Nhom20.mp4) · [Nhật ký 84 lượt](NhatKy_ThucNghiem_Nhom20.xlsx)
 
----
+[Danh mục tệp nộp](DOC_TRUOC_KHI_CHAY.md) · [Chạy lại thực nghiệm](#7-hướng-dẫn-chạy-lại) · [Phân công](THANH_VIEN.md) · [Công cụ AI](AI_USAGE.md)
+
+### Chạy thử với mẫu có sẵn
+
+Mở terminal tại thư mục chứa README này. Ví dụ dưới đây dùng chính cửa sổ dòng 4838 trong demo. M0 nhận đúng **lên cầu thang**, còn F dự đoán **đi bộ**. Mẫu và trọng số đã có sẵn.
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/predict.py demo/samples/uci_4838.csv --run M0_91
+python scripts/predict.py demo/samples/uci_4838.csv --run F_38
+python -m streamlit run demo/app.py
+```
 
 ## 1. Bài toán và câu hỏi nghiên cứu
 
@@ -26,8 +38,8 @@ Từ một cửa sổ tín hiệu dài 2,56 giây (128 thời điểm × 9 kênh
 
 ## 2. Dữ liệu
 
-- **Nguồn:** [UCI HAR Using Smartphones](https://doi.org/10.24432/C54S4K), giấy phép CC BY 4.0. Gồm 10.299 cửa sổ của 30 người, 50 Hz, các cửa sổ chồng lấp 50%.
-- **Đầu vào:** 9 kênh trong thư mục `Inertial Signals` theo thứ tự `body_acc xyz, total_acc xyz, body_gyro xyz`. Không dùng bảng 561 đặc trưng thủ công.
+- **Nguồn** · [UCI HAR Using Smartphones](https://doi.org/10.24432/C54S4K) · [Tải ZIP từ UCI](https://archive.ics.uci.edu/static/public/240/human+activity+recognition+using+smartphones.zip), giấy phép CC BY 4.0. Gồm 10.299 cửa sổ của 30 người, 50 Hz, các cửa sổ chồng lấp 50%.
+- **Đầu vào:** 9 kênh trong thư mục `Inertial Signals` theo thứ tự `body_acc xyz, total_acc xyz, body_gyro xyz`. Ba mô hình cổ điển bổ sung dùng riêng bảng 561 đặc trưng thủ công.
 - **Chia theo người:** giữ nguyên 9 người test chính thức. 21 người còn lại chia 16 train và 5 validation bằng `GroupShuffleSplit(test_size=5, random_state=38)`. Kết quả chia lưu ở [`split_manifest.json`](experiments/phase1/split_manifest.json).
 
 | Tập | Số người | Số cửa sổ | Dùng để |
@@ -36,7 +48,9 @@ Từ một cửa sổ tín hiệu dài 2,56 giây (128 thời điểm × 9 kênh
 | Validation | 5 | 1.746 | Chọn cấu hình và epoch |
 | Test | 9 | 2.947 | Chỉ đánh giá sau khi đã khóa checkpoint |
 
-Kiểm soát rò rỉ: không có người chung giữa ba tập, không có cửa sổ trùng hoặc đoạn chồng lấp 64 thời điểm khớp chính xác giữa các tập, scaler chỉ fit trên train.
+Mỗi người chỉ xuất hiện ở một tập. Sáu phép so sánh đầu và cuối cửa sổ giữa các tập đều có 0 đoạn khớp chính xác trên 64 thời điểm. Nhóm tính trung bình và độ lệch chuẩn từng kênh từ 5.606 cửa sổ huấn luyện.
+
+Sau khi tải, thư mục `data/UCI HAR Dataset/` gồm `train/` và `test/`. Trong mỗi phần, `subject_*.txt` chứa mã người, `y_*.txt` chứa nhãn 1–6 và `Inertial Signals/` chứa chín tệp tín hiệu. Dòng thứ i của các tệp cùng phần thuộc về cùng một cửa sổ. Mô hình nhận tensor float32 dạng `[batch, 9, 128]` và nhãn 0–5. Bảng `X_*.txt` gồm 561 đặc trưng dành cho các mô hình cổ điển.
 
 ## 3. Mô hình (PyTorch, huấn luyện từ đầu)
 
@@ -92,12 +106,25 @@ Macro-F1 trung bình ± độ lệch chuẩn qua 3 seed. Độ trễ đo trên C
 | F − A1 | +0,0205 | [0,0003; 0,0468] | 3/3 | Đạt |
 | F − A2 | +0,0799 | [0,0425; 0,1169] | 3/3 | Đạt |
 
-**Kết luận sơ bộ.**
+**Kết luận theo tiêu chí đã đăng ký**
+
 - **RQ1 chưa được ủng hộ.** CNN-GRU có điểm trung bình cao nhất nhưng thua cả hai đối chứng ở seed 53, và chậm hơn CNN-GAP khoảng 5 lần.
-- **RQ2b được ủng hộ rõ.** Bỏ gia tốc toàn phần làm Macro-F1 giảm ở mọi seed, chủ yếu ở hai tư thế ngồi và đứng.
+- **RQ2b được ủng hộ rõ.** Bỏ gia tốc toàn phần làm Macro-F1 giảm ở cả ba seed của mỗi đợt GPU, chủ yếu ở hai tư thế ngồi và đứng.
 - **RQ2a còn bất định.** Khi huấn luyện lại từ đầu trên GPU, F − A1 chỉ còn +0,0049 và khoảng bootstrap chứa 0 ([chi tiết](experiments/kiem_tra_lap_lai/README.md)).
 
 Chi tiết theo lớp, theo người, ma trận nhầm lẫn và độ trễ: [experiments/phase3](experiments/phase3/README.md).
+
+### Thực nghiệm bổ sung sau khi mở tập kiểm tra
+
+| Phần | Kết quả |
+| --- | --- |
+| 25 lượt tất định trên CPU, 5 seed, trần 100 epoch | F 0,9112, M1 0,9117, M0 0,9042. F − M1 bằng −0,0006. F − A1 đạt +0,0203 [0,0084 đến 0,0360]. F − A2 đạt +0,0637 [0,0278 đến 0,1008]. Cả hai ablation có một seed âm. Chạy lại 25 lượt đều khớp trọng số |
+| Baseline cổ điển trên 561 đặc trưng | SVM tuyến tính 0,9566, SVM RBF 0,9492, LogReg 0,9434, đều cao hơn F |
+| Saliency của F | Gia tốc toàn phần chiếm 87%, 87%, 97% tổng saliency khi ngồi, đứng, nằm. Riêng nhóm kênh này, 0,5 giây cuối chiếm 54% khi ngồi và 53% khi đứng |
+
+A3 che ba kênh gia tốc cơ thể sau chuẩn hóa. Với 5 seed CPU, A3 đạt 0,8976 ± 0,0209. F − A3 đạt **+0,0136** và dương ở cả 5 seed, khoảng bootstrap 95% từ +0,0020 đến +0,0262. Đây là phân tích khám phá sau khi mở test. [Bảng A3](experiments/ablation_a3/test/paired_bootstrap.csv) · [F1 theo lớp](experiments/phan_tich_bo_sung/f1_theo_hoat_dong_cpu.csv)
+
+Gộp ba seed chính của F, người 9 và 10 chiếm 448/715 lỗi trên 582/2.947 cửa sổ. Riêng người 10 có 65 lượt nhầm lên thành xuống cầu thang. [Lỗi theo người](experiments/phan_tich_bo_sung/loi_theo_nguoi.csv)
 
 ## 5. Khác biệt so với đề cương
 
@@ -106,98 +133,99 @@ Câu hỏi nghiên cứu, cách chia tập, kiến trúc, số tham số, siêu 
 | Hạng mục | Đề cương | Thực tế | Lý do và ảnh hưởng |
 | --- | --- | --- | --- |
 | Phần cứng huấn luyện | Colab miễn phí hoặc CPU | GPU RTX 3050 6 GB trên laptop của nhóm; độ trễ vẫn đo trên CPU một luồng như đã đăng ký | Có sẵn GPU nên chạy nhanh hơn. Hệ quả là kết quả huấn luyện không tất định, xem dòng dưới. |
-| Tái lập | Lưu seed, trạng thái RNG, log mỗi epoch | Đã lưu đủ, nhưng chưa bật chế độ tất định của PyTorch trên GPU. Huấn luyện lại cho F: 0,9194 → 0,9092 | Số trong bảng kết quả lấy từ 15 checkpoint đã khóa và kiểm chứng được. Bản cuối kỳ chạy thêm một đợt tất định trên CPU. |
+| Tái lập | Lưu seed, trạng thái RNG, log mỗi epoch | Trong lúc chạy, `resume.pt` lưu cả optimizer, scheduler và trạng thái RNG. Khi kết thúc, nhóm giữ `best.pt`, cấu hình và log từng epoch. PyTorch trên GPU chạy ở chế độ mặc định. Huấn luyện lại cho F: 0,9194 → 0,9092 | Số trong bảng kết quả lấy từ 15 checkpoint đã khóa và kiểm chứng được. Đợt bổ sung 25 lượt tất định trên CPU cho trọng số tái lập được từng giá trị, xem mục 4. |
 | Đợt huấn luyện lại (27 lượt) | Không có | Thêm sau khi đã mở test, lưu riêng ở `experiments/kiem_tra_lap_lai/` | Chỉ dùng để đo độ dao động giữa các lần huấn luyện; không dùng để chọn mô hình hay thay kết quả chính. |
-| Trần 60 epoch | Giữ cho mọi cấu hình | Giữ đúng. Riêng A2 seed 53 chạy hết 60 epoch (epoch tốt nhất 56); hai seed còn lại có epoch tốt nhất 43 và 49 | A2 có thể chưa hội tụ hết, nên mức giảm của A2 có thể bị phóng đại. Bản cuối kỳ chạy bổ sung với trần cao hơn, ghi rõ là phân tích bổ sung. |
-| Mô hình demo | Chọn theo validation, cố định trước khi mở test | Đúng quy tắc: M0 seed 91 có Macro-F1 validation cao nhất (0,9890) trong 15 lượt chính | Không phải khác biệt; ghi lại vì demo dùng M0 chứ không phải F. |
-| Phân công | Quân: F, M1, demo, tích hợp. Tiến: dữ liệu, M0, chạy thực nghiệm | Tiến viết mã và chạy cả ba giai đoạn, làm demo. Quân làm đề cương, kiểm chứng độc lập, unit test, rà soát hồ sơ | Phân công đến hạn cuối được điều chỉnh lại, xem [THANH_VIEN.md](THANH_VIEN.md). |
-| Repo và commit | Mỗi thành viên commit bằng tài khoản riêng | Phần việc của Tiến được bàn giao dưới dạng gói nén và được Quân commit, ghi rõ người làm trong nội dung commit kèm dòng `Co-authored-by` | Giữ đúng thông tin ai làm phần nào. |
+| Trần 60 epoch | Dùng cho đợt chính | Bổ sung trần 100 epoch trên CPU | Hai seed A2 đạt đỉnh xác thực ở epoch 88 và 78. Thay đổi môi trường và seed cũng có thể ảnh hưởng đến điểm test. |
+| Demo | M0 seed 91 đã chốt theo xác thực | Thêm F seed 38 để đối chiếu | So sánh trên cùng cửa sổ, gồm tám mẫu xác thực và CSV tự tải lên. |
+| Phân công | Theo đề cương | Cập nhật theo sản phẩm | [Bảng thành viên](THANH_VIEN.md) và [ghi nhận AI](AI_USAGE.md). |
 
 ## 6. Cấu trúc thư mục
 
-```
-PROJECT_CK/
-├── README.md                  # Tệp này
-├── THANH_VIEN.md              # Phân công và công việc thực tế
-├── AI_USAGE.md                # Ghi nhận công cụ AI và nguồn bên ngoài
-├── NhatKy_ThucNghiem_Nhom20.xlsx  # Nhật ký, kế hoạch, lượt chạy, kết quả
-├── NHAT_KY_THUC_NGHIEM.md     # Nhật ký dạng văn bản theo thời gian
-├── requirements.txt
-├── proposal/                  # Đề cương đã nộp (PDF) và bản Markdown
-├── references/                # Tài liệu tham khảo: bảng nguồn và references.bib
-├── scripts/
-│   ├── download_data.py       # Tải, giải nén UCI HAR vào data/
-│   ├── har_data.py            # Đọc dữ liệu, kiểm tra, chia theo người, chuẩn hóa
-│   ├── phase1.py              # Giai đoạn 1: EDA, manifest, chạy thử CNN-GAP
-│   ├── inspect_baseline.py    # Phân tích lỗi trên validation
-│   ├── predict_baseline.py    # Suy luận một cửa sổ CSV
-│   ├── phase2.py              # Giai đoạn 2: định nghĩa M0/M1/F/A1/A2, pilot, 15 lượt chính
-│   ├── check_phase2.py        # Nạp lại checkpoint, vẽ đường học
-│   ├── evaluate_test.py       # Giai đoạn 3: đánh giá test, bootstrap, độ trễ
-│   └── verify_checkpoints.py  # Kiểm chứng độc lập bằng mô hình viết lại theo đề cương
-├── tests/test_models.py       # Unit test: số tham số, shape, ablation, chia tập
-├── notebooks/phase1_eda.ipynb # Phân bố lớp và truy ngược một lỗi
-├── experiments/
-│   ├── phase1/                # Manifest, phân bố lớp, lượt chạy thử, lỗi validation
-│   ├── phase2/                # 12 pilot, 15 lượt chính (config, log epoch, best.pt, mã băm)
-│   ├── phase3/                # Kết quả test, bootstrap, theo lớp/người, hình
-│   ├── kiem_tra_lap_lai/      # Đợt huấn luyện lại từ đầu để kiểm tra độ ổn định
-│   └── kiem_chung_doc_lap/    # Kết quả của verify_checkpoints.py
-├── demo/                      # Ứng dụng Streamlit và video
-├── bao_cao/                   # Báo cáo (bản giữa kỳ)
-└── trinh_bay/                 # Slide 20 trang, poster A1 và script dựng hai tệp này
-```
+| Thư mục | Nội dung |
+| --- | --- |
+| [proposal](proposal/) | Đề cương, câu hỏi nghiên cứu và quy tắc so sánh |
+| [scripts](scripts/) | Tiền xử lý, mô hình, huấn luyện, chấm điểm và suy luận |
+| [notebooks](notebooks/) | Phân bố sáu hoạt động và tín hiệu gốc tại dòng 4695 |
+| [experiments](experiments/) | Thống kê chia tập, cấu hình, log, trọng số, dự đoán và kết quả từng đợt |
+| [tests](tests/) | Kiểm thử dữ liệu, kiến trúc, ablation, khôi phục và suy luận |
+| [demo](demo/) | Ứng dụng Streamlit, tám CSV mẫu và video 75 giây |
+| [bao_cao](bao_cao/) | Báo cáo PDF, Word và 18 hình minh họa |
+| [trinh_bay](trinh_bay/) | Slide 23 trang và poster A1, mỗi loại có PDF và PowerPoint |
+| [references](references/) | 12 nguồn theo số thứ tự trong báo cáo và BibTeX |
 
-Dữ liệu (`data/`) không đưa lên GitHub. Các checkpoint chỉ khoảng 50–160 KB mỗi tệp nên được lưu trực tiếp trong `experiments/phase2/`.
+### Từ dữ liệu đến dự đoán
+
+| Bước | Mã xử lý | Kết quả để đối chiếu |
+| --- | --- | --- |
+| Đọc tín hiệu và chia theo người | [download_data.py](scripts/download_data.py), [har_data.py](scripts/har_data.py) | [Manifest](experiments/phase1/split_manifest.json), [số mẫu theo lớp](experiments/phase1/class_counts.csv) |
+| Chạy thử CNN-GAP | [phase1.py](scripts/phase1.py), [inspect_baseline.py](scripts/inspect_baseline.py) | [Lỗi xác thực](experiments/phase1/validation_errors.csv), [notebook](notebooks/phase1_eda.ipynb) |
+| Tạo mô hình và huấn luyện | [models.py](scripts/models.py), [phase2.py](scripts/phase2.py) | [12 lượt dò](experiments/phase2/pilot_runs.csv), [15 lượt chính](experiments/phase2/main_runs.csv) |
+| Khóa và nạp trọng số | [checkpoints.py](scripts/checkpoints.py), [check_phase2.py](scripts/check_phase2.py) | [Danh mục SHA-256](experiments/phase2/main_checkpoints.csv), [đường học](experiments/phase2/main_curves.png) |
+| Kiểm tra RQ1 và RQ2 | [evaluate_test.py](scripts/evaluate_test.py) | [Điểm trung bình](experiments/phase3/test_summary.csv), [chênh lệch ghép cặp](experiments/phase3/paired_bootstrap.csv), [đợt lặp GPU](experiments/kiem_tra_lap_lai/README.md) |
+| Thử thêm hai seed và A3 | [phase4_bo_sung.py](scripts/phase4_bo_sung.py), [ablation_a3.py](scripts/ablation_a3.py) | [25 lượt CPU](experiments/bo_sung_cpu/main_runs.csv), [5 lượt A3](experiments/ablation_a3/main_runs.csv) |
+| Phân tích bổ sung | [baseline_co_dien.py](scripts/baseline_co_dien.py), [saliency.py](scripts/saliency.py), [phan_tich_bo_sung.py](scripts/phan_tich_bo_sung.py) | [Mô hình cổ điển](experiments/baseline_co_dien/ket_qua_test.csv), [tỷ lệ theo kênh](experiments/saliency/ty_le_theo_kenh.csv), [lỗi theo người](experiments/phan_tich_bo_sung/loi_theo_nguoi.csv) |
+| Suy luận | [predict.py](scripts/predict.py), [predict_baseline.py](scripts/predict_baseline.py), [app.py](demo/app.py) | [Tám mẫu xác thực](demo/samples/), [hướng dẫn](demo/README.md) |
+| Kiểm chứng | [verify_checkpoints.py](scripts/verify_checkpoints.py), [compare_cpu.py](scripts/compare_cpu.py) | [Đối chiếu từng checkpoint](experiments/kiem_chung_doc_lap/kiem_chung_checkpoint.csv) |
+
+Ví dụ, [F_38](experiments/phase2/main/F_38/) chứa `config.json`, `epochs.csv`, `result.json` và `best.pt`. Điểm xác thực cao nhất ở epoch 11. Để tìm dự đoán của mô hình này cho dòng test 305, xem cột `F_38` trong [test_predictions.csv](experiments/phase3/test_predictions.csv).
 
 ## 7. Hướng dẫn chạy lại
 
-Các lệnh chạy từ thư mục `PROJECT_CK`, Python 3.12.
+Mở terminal tại thư mục chứa `requirements.txt`. Nếu ứng dụng đang chạy, mở thêm terminal trong cùng môi trường. [Hướng dẫn cài đặt và tải dữ liệu](DOC_TRUOC_KHI_CHAY.md)
+
+### Kiểm tra bằng trọng số có sẵn
 
 ```bash
-python -m venv .venv
-source .venv/Scripts/activate          # Windows Git Bash; Linux/macOS: source .venv/bin/activate
-python -m pip install -r requirements.txt
-python scripts/download_data.py        # tạo data/UCI HAR Dataset
-DATA="data/UCI HAR Dataset"
+python scripts/download_data.py
+python -m pytest -q tests
+python scripts/verify_checkpoints.py "data/UCI HAR Dataset" experiments/reproduction/verify
+python scripts/evaluate_test.py "data/UCI HAR Dataset" experiments/reproduction/test_da_luu
 ```
 
-| Bước | Lệnh | Thời gian tham khảo |
-| --- | --- | --- |
-| Kiểm tra cài đặt | `python -m pytest -q tests` | vài giây |
-| Kiểm chứng 15 checkpoint đã nộp | `python scripts/verify_checkpoints.py "$DATA" experiments/kiem_chung_doc_lap` | < 1 phút, CPU |
-| Giai đoạn 1 | `python scripts/phase1.py "$DATA" experiments/reproduction` | < 1 phút |
-| Giai đoạn 2 | `python scripts/phase2.py "$DATA" experiments/reproduction/phase2 --manifest experiments/reproduction/split_manifest.json` | ~4 phút trên RTX 3050 |
-| Giai đoạn 3 | `python scripts/evaluate_test.py "$DATA" experiments/reproduction/test --phase2 experiments/reproduction/phase2 --manifest experiments/reproduction/split_manifest.json` | vài phút (gồm đo độ trễ) |
-| Demo | `python -m streamlit run demo/app.py` | |
+Lệnh cuối chấm 15 checkpoint chính và đo lại thời gian suy luận. Độ trễ phụ thuộc CPU và tải máy. Notebook `notebooks/phase1_eda.ipynb` đọc log đi kèm, dùng kernel của môi trường đã cài thư viện.
 
-Lưu ý tái lập: các lượt chính được huấn luyện trên GPU, PyTorch chưa được ép chạy thuật toán tất định. Huấn luyện lại cho cùng cấu hình được chọn nhưng Macro-F1 từng lượt có thể lệch (F: 0,9194 → 0,9092). Muốn tái tạo đúng con số trong bảng, dùng các checkpoint đã nộp. `verify_checkpoints.py` kiểm tra điều này.
+### Huấn luyện từ đầu
 
-Môi trường gốc lúc chạy thực nghiệm (Python 3.12.16, PyTorch 2.8.0 + CUDA 12.8) được ghi tại [`experiments/phase1/requirements.txt`](experiments/phase1/requirements.txt) và [`experiments/phase2/environment.json`](experiments/phase2/environment.json).
+Dùng thư mục đầu ra mới cho mỗi đợt. Nếu huấn luyện bị gián đoạn, chạy lại lệnh giai đoạn 2 với cùng thư mục, cùng môi trường. Bước CPU và A3 có tùy chọn `--resume`.
+
+```bash
+python scripts/phase1.py "data/UCI HAR Dataset" experiments/reproduction
+python scripts/inspect_baseline.py "data/UCI HAR Dataset" experiments/reproduction
+python scripts/phase2.py "data/UCI HAR Dataset" experiments/reproduction/phase2 --manifest experiments/reproduction/split_manifest.json
+python scripts/check_phase2.py "data/UCI HAR Dataset" experiments/reproduction/phase2 --manifest experiments/reproduction/split_manifest.json
+python scripts/evaluate_test.py "data/UCI HAR Dataset" experiments/reproduction/test --phase2 experiments/reproduction/phase2 --manifest experiments/reproduction/split_manifest.json
+```
+
+### Tái lập thí nghiệm bổ sung
+
+```bash
+python scripts/phase4_bo_sung.py "data/UCI HAR Dataset" experiments/reproduction/bo_sung_cpu
+python scripts/compare_cpu.py experiments/reproduction/bo_sung_cpu experiments/reproduction/verify
+python scripts/ablation_a3.py "data/UCI HAR Dataset" experiments/reproduction/ablation_a3
+python scripts/compare_cpu.py experiments/reproduction/ablation_a3 experiments/reproduction/verify --reference experiments/ablation_a3
+python scripts/baseline_co_dien.py "data/UCI HAR Dataset" experiments/reproduction/baseline_co_dien
+python scripts/saliency.py "data/UCI HAR Dataset" experiments/reproduction/saliency experiments/reproduction/hinh
+python scripts/phan_tich_bo_sung.py experiments/reproduction/phan_tich experiments/reproduction/hinh
+python scripts/demo_samples.py "data/UCI HAR Dataset" experiments/reproduction/samples
+python scripts/make_figures.py . experiments/reproduction/hinh bao_cao/hinh/f15_demo.png
+```
+
+Đợt GPU dùng Python 3.12 và PyTorch 2.8.0 + CUDA 12.8. Khi huấn luyện lại, điểm F thay đổi từ 0,9194 xuống 0,9092. Đợt CPU dùng Python 3.14.6, PyTorch 2.14.0+cpu, NumPy 2.4.6, scikit-learn 1.9.0, bốn luồng và thuật toán tất định. Lệnh `compare_cpu.py` đối chiếu chính xác mã băm trên cùng môi trường. [Môi trường GPU](experiments/phase2/environment.json) · [Cấu hình CPU](experiments/bo_sung_cpu/protocol.json)
+
+A3 mặc định dùng các dự đoán F đã lưu trong `experiments/bo_sung_cpu`. Để so sánh với một đợt CPU mới, thêm `--reference experiments/reproduction/bo_sung_cpu` khi chạy `ablation_a3.py`. Phân tích lỗi, saliency và hình trong các lệnh trên sử dụng dữ liệu đợt gốc. Hình 15 là ảnh chụp ứng dụng, các hình 16–18 do `saliency.py` và `phan_tich_bo_sung.py` tạo.
 
 ## 8. Kiểm chứng độc lập
 
-`scripts/verify_checkpoints.py` viết lại cả năm kiến trúc từ mô tả trong đề cương, không dùng code của `phase2.py`, rồi nạp 15 checkpoint đã khóa ở chế độ strict. Kết quả lần chạy ngày 05/12/2026 ([tom_tat.json](experiments/kiem_chung_doc_lap/tom_tat.json)):
+Mô hình cài đặt riêng trong `verify_checkpoints.py` đã nạp 15 checkpoint chính, 25 CPU và 5 A3. Cả 45 mã SHA-256 và 132.615 dự đoán đều khớp. Sai lệch lớn nhất của scaler và Macro-F1 bằng 0. Tùy chọn `--scope main`, `--scope cpu` hoặc `--scope a3` giới hạn đợt kiểm tra. [Kết quả kiểm chứng](experiments/kiem_chung_doc_lap/tom_tat.json)
 
-- Chia tập và mean/std chuẩn hóa khớp manifest, sai lệch 0.
-- 15/15 checkpoint khớp mã SHA-256 đã khóa và đúng số tham số của đề cương.
-- Macro-F1 test tính lại trùng với `experiments/phase3/test_runs.csv`, sai lệch lớn nhất 0.
+Khi huấn luyện lại từ đầu trên cùng máy, cả 30 lượt CPU khớp mã băm, epoch được chọn, 88.410 dự đoán và kết quả bootstrap. [25 lượt CPU](experiments/kiem_chung_doc_lap/doi_chieu_cpu.csv) · [5 lượt A3](experiments/kiem_chung_doc_lap/doi_chieu_a3.csv)
 
-## 9. Việc còn lại đến 18/12/2026
+## 9. Trình bày và minh chứng
 
-- [ ] Chạy bổ sung có kiểm soát, ghi rõ là bổ sung sau khi đã mở test và không thay kết quả chính: huấn luyện tất định trên CPU; nới trần epoch cho A2, vì 2/3 lượt A2 có epoch tốt nhất từ 49 trở lên với trần 60; cân nhắc nới cho cả 5 cấu hình và tăng lên 5 seed.
-- [ ] Baseline học máy cổ điển: SVM và Logistic Regression trên 561 đặc trưng có sẵn của UCI HAR, chia cùng theo người.
-- [ ] Bổ sung Chương 2: thêm 3 đến 5 nghiên cứu về CNN, TCN, Transformer cho HAR; cân nhắc tái lập DeepConvLSTM trên cùng cách chia.
-- [ ] Saliency trên tín hiệu cho cặp ngồi và đứng.
-- [ ] Báo cáo hoàn chỉnh: đã đủ 5 chương; còn thêm kết quả bổ sung, bỏ số mục ở Lời mở đầu và bản in.
-- [ ] Hoàn thiện slide và poster sau góp ý; quay video demo; tập trả lời phản biện.
-- [ ] Bảng đóng góp cuối cùng.
+[Báo cáo PDF](bao_cao/Bao_cao_Nhom20.pdf) · [PowerPoint 23 trang có hiệu ứng](trinh_bay/Slide_Nhom20.pptx) · [Poster A1 nền trắng](trinh_bay/Poster_Nhom20.pdf) · [Video demo](demo/Demo_Nhom20.mp4)
+
+Các tệp Word và PowerPoint đi kèm là bản đã dàn trang. Những script dựng tài liệu chỉ cần khi muốn thử tạo bản nháp. Riêng `tao_poster.py` mặc định ghi vào tên poster chính, nên khi dựng thử hãy truyền đường dẫn khác, ví dụ `python trinh_bay/tao_poster.py poster_thu.pptx`. Các lệnh ở mục 7 chỉ ghi vào thư mục tái lập và thư mục dữ liệu.
 
 ## 10. Tài liệu tham khảo
 
-1. Reyes-Ortiz, J. và cs. (2013). *Human Activity Recognition Using Smartphones*. UCI. https://doi.org/10.24432/C54S4K
-2. Anguita, D. và cs. (2013). *A Public Domain Dataset for Human Activity Recognition Using Smartphones*. ESANN, 437–442.
-3. Ordóñez, F. J.; Roggen, D. (2016). *Deep Convolutional and LSTM Recurrent Neural Networks for Multimodal Wearable Activity Recognition*. Sensors 16(1), 115. https://doi.org/10.3390/s16010115
-4. Cho, K. và cs. (2014). *Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation*. EMNLP. https://aclanthology.org/D14-1179/
-
-Bảng đầy đủ, ghi rõ mỗi nguồn dùng vào phần nào, cùng tệp BibTeX: [references/](references/README.md). Công cụ AI hỗ trợ được ghi nhận tại [AI_USAGE.md](AI_USAGE.md).
+[Danh sách 12 tài liệu và mục đích sử dụng](references/README.md) · [BibTeX](references/references.bib) · [Công cụ AI và nguồn bên ngoài](AI_USAGE.md) · [Phân công thực tế](THANH_VIEN.md)

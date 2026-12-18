@@ -1,0 +1,36 @@
+/* Màu mô hình khớp với chú giải biểu đồ. */
+[data-testid="stMainBlockContainer"] {max-width: 1280px; padding: 3.3rem 3rem 2rem}
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] {gap: .62rem}
+[data-testid="stHeader"] {height: 2.7rem}
+[data-testid="stMainBlockContainer"] h1 {padding: 0 0 .25rem; font-size: clamp(1.6rem, 3vw, 2.15rem); letter-spacing: -.035em}
+[data-testid="stMainBlockContainer"] h3 {font-size: 1.17rem; padding: .55rem 0 .1rem}
+[data-testid="stMainBlockContainer"] [role="radiogroup"] {gap: .4rem .8rem}
+[data-testid="stMainBlockContainer"] [role="radiogroup"] label {margin-right: 0}
+.project {font-size: .76rem; color: #158378; font-weight: 750; letter-spacing: .14em}
+.pair {display: grid; grid-template-columns: 1.1fr 1fr; gap: 2rem}
+.prediction {background: color-mix(in srgb, var(--tone) 6%, white); padding: .8rem 1.25rem;
+    border-left: 4px solid var(--tone); border-radius: 0 .55rem .55rem 0; color: #243c40}
+.head {font-size: .87rem; color: #4c5d61}
+.head b {color: var(--tone); margin-right: .15rem}
+.head span {float: right; font-weight: 700; line-height: 1.4; padding: .04rem .65rem; border-radius: 4px}
+.ok {color: #086052; background: #d5eee5}
+.miss {color: #a02a16; background: #ffe0d4}
+.output {display: flex; align-items: baseline; gap: .6rem; justify-content: space-between; margin-top: .18rem;
+    font-size: clamp(1.25rem, 2vw, 1.67rem); font-weight: 700; letter-spacing: -.025em}
+.output em {font-size: 1.3rem; font-weight: 650; font-style: normal; color: var(--tone)}
+.legend {display: flex; gap: 1.4rem; font-size: .84rem; margin: .3rem 0 .45rem}
+.legend b::before {content: ""; display:inline-block; width: .8rem; height: .55rem; border-radius: 2px; margin-right: .4rem; background:#08736b}
+.legend b+b::before {background: #a64b25}
+.scores {display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; align-items: center}
+.activity {font-size: .9rem; font-weight: 550}
+.bars {display: grid; grid-template-columns: 1fr 3.8rem; align-items: center; gap: .08rem .5rem; text-align: right;
+    font-variant-numeric: tabular-nums; font-size: .8rem; line-height: 1.3}
+.track {height: .55rem; background: #e6eceb; border-radius: 3px; overflow: hidden}
+.track div {height: 100%; border-radius: 3px}
+@media(max-width: 800px){
+  [data-testid="stMainBlockContainer"] {padding: 3rem 1.1rem 1rem}
+  .pair {grid-template-columns: 1fr; gap: .5rem}
+  .scores {gap: .4rem .6rem}
+  .activity {font-size: .82rem}
+  .prediction {padding: .6rem .9rem}
+}

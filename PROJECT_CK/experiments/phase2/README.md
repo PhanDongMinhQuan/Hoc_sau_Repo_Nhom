@@ -10,7 +10,7 @@ Tiêu chí lựa chọn chung là trung bình của Macro-F1 xác thực tốt n
 | A1 · CNN-GRU che con quay | 37.318 | 0,9538 | 0,0052 |
 | A2 · CNN-GRU che gia tốc toàn phần | 37.318 | 0,8280 | 0,0340 |
 
-CNN-GRU đạt điểm thấp hơn cả hai đối chứng ở cả ba seed. Khi bỏ con quay, chênh lệch trung bình F−A1 là 0,0007 và đổi dấu giữa các seed. Khi bỏ gia tốc toàn phần, F−A2 là 0,1265 và dương ở cả ba seed. Đây là đánh giá trên năm người xác thực đã dùng để chọn epoch. Kết luận cuối theo đề cương còn cần đánh giá trên tập test.
+CNN-GRU đạt điểm thấp hơn cả hai đối chứng ở cả ba seed. Khi bỏ con quay, chênh lệch trung bình F−A1 là 0,0007 và đổi dấu giữa các seed. Khi bỏ gia tốc toàn phần, F−A2 là 0,1265 và dương ở cả ba seed. Đây là đánh giá trên năm người xác thực đã dùng để chọn epoch. [Giai đoạn 3](../phase3/README.md) trình bày kết quả trên chín người kiểm tra sau khi khóa checkpoint.
 
 ## Tệp đối chiếu
 

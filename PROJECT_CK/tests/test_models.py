@@ -1,28 +1,27 @@
-"""Unit test cho năm cấu hình M0, M1, F, A1, A2 và cách chia dữ liệu.
+"""Unit test cho M0, M1, F, A1, A2, A3 và cách chia dữ liệu.
 
 Chạy từ PROJECT_CK:  python -m pytest -q tests
 Các test dữ liệu tự bỏ qua nếu chưa có thư mục data/UCI HAR Dataset.
 """
+
 import json
-import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
+from models import MODEL_SIZES, SIZES, HARModel
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-from phase2 import HARModel, SIZES  # noqa: E402
 
 DATA = ROOT / "data" / "UCI HAR Dataset"
-VARIANTS = list(SIZES)
+VARIANTS = list(MODEL_SIZES)
 
 
 @pytest.mark.parametrize("variant", VARIANTS)
 def test_so_tham_so_khop_de_cuong(variant):
     model = HARModel(variant, dropout=0.3)
-    assert sum(p.numel() for p in model.parameters()) == SIZES[variant]
+    assert sum(p.numel() for p in model.parameters()) == MODEL_SIZES[variant]
 
 
 def test_m1_lech_f_duoi_mot_phan_tram():
@@ -51,9 +50,9 @@ def test_m1_khong_co_khoi_hoi_tiep():
     assert not any(isinstance(m, torch.nn.RNNBase) for m in model.modules())
 
 
-@pytest.mark.parametrize("variant,channels", [("A1", slice(6, 9)), ("A2", slice(3, 6))])
+@pytest.mark.parametrize("variant,channels", [("A1", slice(6, 9)), ("A2", slice(3, 6)), ("A3", slice(0, 3))])
 def test_ablation_chi_che_dung_ba_kenh(variant, channels):
-    # Cùng seed -> cùng trọng số khởi tạo. A1/A2 phải cho cùng đầu ra với F
+    # Cùng seed -> cùng trọng số khởi tạo. A1/A2/A3 phải cho cùng đầu ra với F
     # khi F nhận đầu vào đã che sẵn đúng ba kênh tương ứng.
     torch.manual_seed(0)
     full = HARModel("F", dropout=0.3).eval()
@@ -65,6 +64,11 @@ def test_ablation_chi_che_dung_ba_kenh(variant, channels):
     with torch.inference_mode():
         assert torch.allclose(ablated(x), full(masked))
         assert not torch.allclose(ablated(x), full(x))
+
+
+def test_a3_chi_thuoc_dot_kham_pha():
+    assert set(SIZES) == {"M0", "M1", "F", "A1", "A2"}
+    assert MODEL_SIZES["A3"] == SIZES["F"]
 
 
 def test_ablation_khong_sua_tensor_dau_vao():
@@ -89,11 +93,17 @@ def test_manifest_tach_rieng_nguoi_giua_ba_tap():
 
 @pytest.mark.skipif(not DATA.exists(), reason="Chưa có dữ liệu UCI HAR trong data/")
 def test_chia_lai_tu_du_lieu_goc_khop_manifest():
-    from sklearn.model_selection import GroupShuffleSplit
     from har_data import read_original
+    from sklearn.model_selection import GroupShuffleSplit
 
     x, y, people = read_original(DATA, "train")
     train, val = next(GroupShuffleSplit(n_splits=1, test_size=5, random_state=38).split(x, y, people))
     manifest = json.loads((ROOT / "experiments/phase1/split_manifest.json").read_text())
     assert sorted(map(int, set(people[val]))) == manifest["splits"]["validation"]["subjects"]
     assert sorted(map(int, set(people[train]))) == manifest["splits"]["train"]["subjects"]
+    np.testing.assert_allclose(
+        x[train].mean(axis=(0, 2), dtype=np.float64), manifest["mean"], atol=1e-10, rtol=0
+    )
+    np.testing.assert_allclose(
+        x[train].std(axis=(0, 2), dtype=np.float64), manifest["std"], atol=1e-10, rtol=0
+    )

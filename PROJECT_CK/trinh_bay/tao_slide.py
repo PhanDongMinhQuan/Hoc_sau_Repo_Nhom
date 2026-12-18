@@ -1,6 +1,7 @@
-"""Dựng slide thuyết trình Nhóm 20 từ hình trong bao_cao/hinh.
+"""Dựng bản nháp slide thuyết trình Nhóm 20 từ hình trong bao_cao/hinh.
 
-Chạy từ thư mục PROJECT_CK:  python trinh_bay/tao_slide.py
+Bản trình bày cuối đã dàn lại trong Slide_Nhom20.pptx. Sửa trực tiếp tệp này để giữ bố cục và hiệu ứng.
+Chạy lại bản nháp từ thư mục PROJECT_CK:  python trinh_bay/tao_slide.py
 """
 import math
 from pathlib import Path
@@ -18,7 +19,7 @@ from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
 FIG = ROOT / "bao_cao" / "hinh"
-OUT = ROOT / "trinh_bay" / "Slide_Nhom20.pptx"
+OUT = ROOT / "trinh_bay" / "Slide_Nhom20_ban_nhap.pptx"
 FONT = "Times New Roman"
 
 CREAM = RGBColor(0xF7, 0xF3, 0xEA)
@@ -32,6 +33,21 @@ WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 LINE = RGBColor(0xD9, 0xD3, 0xC4)
 
 W, H = 13.333, 7.5
+
+# Số liệu phần bổ sung đọc từ CSV trong experiments/, không gõ tay
+import csv as _csv
+def _rows(rel):
+    with open(ROOT / "experiments" / rel, encoding="utf-8-sig", newline="") as f_:
+        return list(_csv.DictReader(f_))
+def num(x, d=3, sign=False):
+    x = float(x)
+    s_ = f"{abs(x):.{d}f}".replace(".", ",")
+    return ("+" if x >= 0 else "−") + s_ if sign else ("−" + s_ if x < 0 else s_)
+BL = {r_["model"]: r_ for r_ in _rows("baseline_co_dien/ket_qua_test.csv")}
+CMP = {r_["comparison"]: r_ for r_ in _rows("bo_sung_cpu/test/paired_bootstrap.csv")}
+SEEDS5 = [k_[5:] for k_ in CMP["F-A1"] if k_.startswith("seed_")]
+pos = lambda c_: f"{sum(float(CMP[c_]['seed_' + s_]) > 0 for s_ in SEEDS5)}/{len(SEEDS5)}"
+F_MAIN_TEST = 0.9194
 
 
 # ------------------------------------------------------------------ họa tiết sóng tín hiệu
@@ -226,17 +242,15 @@ text(s, 1.0, 5.35, 6.5, 1.2, [[("Nhóm 20: ", {"bold": True}), "Phan Đồng Min
 text(s, 8.6, 5.75, 4.2, 0.5, "TP. Hồ Chí Minh, 12/2026", 18, GREY, align=PP_ALIGN.RIGHT)
 notes(s, "Nhóm 20 xin trình bày đề tài nhận dạng hoạt động người từ cảm biến điện thoại bằng CNN-GRU.")
 
-# ====================================================================== 2. Lời chào
+# ====================================================================== 2. Tình huống mở đầu
 s = new_slide()
-text(s, 1.2, 2.3, 10.9, 1.2, "Kính chào thầy và các bạn", 44, TEAL, True, PP_ALIGN.CENTER)
-text(s, 1.2, 3.5, 10.9, 0.9, "Nhóm 20 xin trình bày đồ án môn Học sâu", 26, INK, align=PP_ALIGN.CENTER)
+text(s, 1.2, 2.3, 10.9, 1.2, "Đứng hay ngồi?", 44, TEAL, True, PP_ALIGN.CENTER)
+text(s, 1.2, 3.5, 10.9, 0.9, "Cặp hoạt động này chiếm 444 trong 715 lỗi của CNN-GRU.", 23, INK, align=PP_ALIGN.CENTER)
 rect(s, 6.0, 4.55, 1.33, 0.04, ORANGE)
-notes(s, "Em xin chào thầy và các bạn. Nhóm em gồm hai thành viên là Quân và Tiến. "
-         "Hôm nay nhóm xin trình bày đồ án về nhận dạng hoạt động từ cảm biến điện thoại. "
-         "Phần đầu em sẽ nói về bài toán và cách nhóm thiết kế thí nghiệm, sau đó bạn Tiến sẽ trình bày kết quả.")
+notes(s, "Điện thoại ở hông có thể ghi được hai tín hiệu rất giống nhau khi người dùng đứng yên hoặc ngồi. Trong 715 lượt dự đoán sai của CNN-GRU gộp ba seed, 444 lượt thuộc cặp này. Nhóm muốn biết liệu thêm GRU hoặc giữ từng nhóm tín hiệu có giúp mô hình nhận ra hoạt động của người mới hay không.")
 
 # ====================================================================== 3. Bài toán
-s = new_slide("Đoán hoạt động của một người mới", "Bài toán")
+s = new_slide("Nhận dạng hoạt động của người dùng mới", "Bài toán")
 picture(s, "f03_tin_hieu_mau", 0.6, 1.75, 8.3, 3.6)
 bx = 9.2
 for i, (a, b) in enumerate((("Đầu vào", "9 kênh × 128 điểm\n2,56 giây, 50 Hz"), ("Đầu ra", "1 trong 6 hoạt động"))):
@@ -273,7 +287,7 @@ notes(s, "Nhóm đặt ra hai câu hỏi. Câu thứ nhất: thêm khối GRU sa
          "Tiêu chí kết luận được chốt trong đề cương trước khi chạy: mô hình phải hơn ít nhất 0,01 Macro-F1 và phải hơn ở cả ba seed, để tránh trường hợp thắng nhờ một lần khởi tạo may mắn.")
 
 # ====================================================================== 5. Dữ liệu
-s = new_slide("Chia theo người, không rò rỉ", "Dữ liệu UCI HAR")
+s = new_slide("Mỗi người chỉ thuộc một tập dữ liệu", "Dữ liệu UCI HAR")
 picture(s, "f02_cua_so_theo_nguoi", 0.6, 1.75, 8.2, 3.75)
 for i, (v, l, c) in enumerate((("16", "người huấn luyện", TEAL), ("5", "người xác thực", TEAL_L), ("9", "người kiểm tra", ORANGE))):
     stat(s, 9.1, 1.75 + i * 1.3, 3.65, v, l, c, 36, 16, 1.15, inline=True)
@@ -286,18 +300,17 @@ notes(s, "Bộ UCI HAR có 30 người. Nhóm giữ nguyên 9 người của t�
          "Tập kiểm tra được khóa lại, không dùng để chọn bất cứ thứ gì cho đến khi các checkpoint đã chốt.")
 
 # ====================================================================== 6. Kiến trúc
-s = new_slide("Năm cấu hình, mỗi lần chỉ đổi một thứ", "Phương pháp")
+s = new_slide("Năm cấu hình để so sánh kiến trúc và tín hiệu", "Phương pháp")
 picture(s, "f04_kien_truc", 0.6, 1.75, 12.15, 3.95)
 rect(s, 0.6, 5.85, 12.15, 0.7, TEAL_XL, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.1)
-text(s, 0.9, 5.85, 11.6, 0.7, [[("M1 có 37.190 tham số, F có 37.318: ", {"bold": True, "color": TEAL}),
-                                "chênh lệch không đến từ quy mô mô hình"]], 20, INK, anchor=MSO_ANCHOR.MIDDLE)
+text(s, 0.9, 5.85, 11.6, 0.7, "M1 có 37.190 tham số, F có 37.318. Hai mô hình chỉ chênh 128 tham số.", 18, INK, anchor=MSO_ANCHOR.MIDDLE)
 notes(s, "Cả năm cấu hình dùng chung hai lớp tích chập một chiều phía trước và một lớp phân loại phía sau. "
          "M0 chỉ lấy trung bình theo thời gian, rất gọn, khoảng 12 nghìn tham số. F thay bước lấy trung bình bằng một lớp GRU. "
          "Nhưng F nhiều tham số hơn M0 gấp ba lần, nên nếu F thắng thì chưa biết là nhờ GRU hay nhờ to hơn. Vì vậy nhóm thêm M1: không có hồi tiếp nhưng có số tham số gần bằng F, chỉ lệch 128. "
          "Hai biến thể A1 và A2 giữ nguyên kiến trúc F, chỉ đặt ba kênh con quay hoặc ba kênh gia tốc toàn phần về 0.")
 
 # ====================================================================== 7. Thiết kế thí nghiệm
-s = new_slide("Mọi mô hình nhận cùng một cấu hình", "Thiết kế thí nghiệm")
+s = new_slide("Chọn siêu tham số trên năm người xác thực", "Thiết kế thí nghiệm")
 picture(s, "f05_pilot", 0.6, 1.75, 7.6, 3.4)
 bullets(s, 8.55, 1.85, 4.3, 3.6, [
     [("12 lượt dò", {"bold": True}), " chọn lr 0,001, dropout 0,3"],
@@ -312,17 +325,17 @@ notes(s, "Để công bằng, ba kiến trúc nhận cùng ngân sách dò: bố
          "Sau đó mỗi cấu hình chạy ba seed. Ngoài ra nhóm còn huấn luyện lại toàn bộ để xem kết luận có đổi không. Sau đây bạn Tiến sẽ trình bày kết quả.")
 
 # ====================================================================== 8. Huấn luyện
-s = new_slide("M0 chốt rất sớm, A2 học rất chậm", "Quá trình huấn luyện")
+s = new_slide("A2 đạt điểm xác thực cao nhất ở epoch 43–56", "Quá trình huấn luyện")
 picture(s, "f06_duong_hoc", 0.6, 1.8, 12.15, 3.4)
 stat(s, 0.6, 5.35, 3.9, "Epoch 2 – 3", "M0 và M1 đạt đỉnh xác thực", TEAL, 30, 16, 1.2)
-stat(s, 4.72, 5.35, 3.9, "Epoch 5 – 19", "F và A1", TEAL_L, 30, 16, 1.2)
+stat(s, 4.72, 5.35, 3.9, "Epoch 2 – 19", "F và A1", TEAL_L, 30, 16, 1.2)
 stat(s, 8.85, 5.35, 3.9, "Epoch 43 – 56", "A2, một lượt chạy hết 60 epoch", ORANGE, 30, 16, 1.2)
 notes(s, "Đây là đường Macro-F1 trên tập xác thực của 15 lượt chính, chấm đen là epoch được chọn. "
          "M0 và M1 đạt đỉnh rất sớm, chỉ ở epoch hai hoặc ba. F và A1 cần nhiều epoch hơn. "
-         "A2, tức là bỏ gia tốc toàn phần, học chậm hẳn, và có một lượt chạy hết trần 60 epoch, nên A2 có thể chưa hội tụ hết. Điểm này nhóm sẽ kiểm tra thêm.")
+         "A2, tức là bỏ gia tốc toàn phần, học chậm hẳn, và có một lượt chạy hết trần 60 epoch, nên A2 có thể chưa hội tụ hết. Nhóm kiểm tra lại điểm này ở phần bổ sung với trần 100 epoch.")
 
 # ====================================================================== 9. Kết quả test
-s = new_slide("CNN-GRU cao nhất, nhưng chỉ hơn một chút", "Kết quả trên 9 người kiểm tra")
+s = new_slide("CNN-GRU dẫn đầu đợt chính với Macro-F1 0,919", "Kết quả trên 9 người kiểm tra")
 stat(s, 0.6, 1.8, 2.75, "0,919", "F  CNN-GRU", TEAL, 40)
 stat(s, 0.6, 3.5, 2.75, "0,911", "M1  cùng quy mô", TEAL_L, 40)
 stat(s, 0.6, 5.2, 2.75, "0,905", "M0  CNN gọn", GREY, 40)
@@ -332,7 +345,7 @@ notes(s, "Trên 2.947 cửa sổ của chín người kiểm tra, F đạt Macro
          "Cột nhạt bên cạnh là đợt huấn luyện lại, ở đó F còn thấp hơn M1.")
 
 # ====================================================================== 10. Đảo thứ hạng
-s = new_slide("Tốt nhất trên xác thực, kém nhất trên kiểm tra", "Xác thực và kiểm tra")
+s = new_slide("M0 và F đổi thứ hạng khi đánh giá trên người mới", "Xác thực và kiểm tra")
 table(s, 0.6, 1.95, 7.6, [["Mô hình", "Xác thực, 5 người", "Hạng", "Kiểm tra, 9 người", "Hạng"],
                           ["M0 CNN-GAP", "0,982", "1", "0,905", "3"],
                           ["M1 CNN-MLP-GAP", "0,977", "2", "0,911", "2"],
@@ -343,11 +356,9 @@ text(s, 8.85, 2.1, 3.7, 0.5, "MỨC GIẢM", 14, ORANGE, True)
 text(s, 8.85, 2.55, 3.7, 2.3, [[("M0  ", {"bold": True}), "−0,077"], [("M1  ", {"bold": True}), "−0,066"],
                                [("F    ", {"bold": True}), "−0,035"]], 26, INK)
 rect(s, 0.6, 5.35, 12.15, 1.15, TEAL_XL, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.1)
-text(s, 0.9, 5.35, 11.6, 1.15, "5 người xác thực là mẫu nhỏ; chọn checkpoint ở epoch 2 – 3 khớp tốt với 5 người đó nhưng chưa tổng quát sang 9 người khác",
+text(s, 0.9, 5.35, 11.6, 1.15, "Trong ba kiến trúc đủ 9 kênh, M0 giảm 0,077 Macro-F1 từ xác thực sang kiểm tra. F giảm 0,035.",
      20, INK, anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "Trên tập xác thực, M0 đứng đầu và F đứng cuối, ở cả ba seed. Sang tập kiểm tra thì thứ tự đảo ngược hoàn toàn. "
-         "M0 giảm gần 0,08, còn F chỉ giảm 0,035. Cách giải thích của nhóm là tập xác thực chỉ có năm người, M0 được chọn ở epoch rất sớm, khớp tốt với năm người đó nhưng chưa học đủ để tổng quát. "
-         "Đây là một hạn chế của thiết kế mà nhóm ghi lại trong báo cáo.")
+notes(s, "Bảng xếp hạng dùng điểm trung bình ba seed của ba kiến trúc đủ chín kênh. Tập xác thực có năm người, tập kiểm tra có chín người khác. Mức giảm cho thấy kết quả phụ thuộc vào nhóm người được đánh giá. Để kiểm tra độ ổn định của xếp hạng, cần thêm các cách chia theo người.")
 
 # ====================================================================== 11. Ablation
 s = new_slide("Bỏ gia tốc toàn phần làm Macro-F1 giảm 0,08", "Ablation")
@@ -368,12 +379,10 @@ for i, (a, b, c) in enumerate((("Ngồi", "0,83 → 0,58", ORANGE), ("Đứng", 
     text(s, 9.45, y + 0.08, 3.1, 0.4, a, 16, GREY)
     text(s, 9.45, y + 0.42, 3.1, 0.6, b, 26, c, True)
 text(s, 9.2, 5.75, 3.6, 0.8, "So sánh F với A2", 16, GREY, italic=True)
-notes(s, "Nhìn theo từng hoạt động thì thấy rõ vì sao. Khi bỏ gia tốc toàn phần, lớp ngồi giảm từ 0,83 xuống 0,58, lớp đứng và lớp nằm cũng giảm mạnh. "
-         "Ngược lại, lên cầu thang còn tăng nhẹ. Lý do là gia tốc toàn phần chứa thành phần trọng trường, cho biết điện thoại đang nghiêng theo hướng nào. "
-         "Khi người dùng đứng yên hay ngồi yên, đó gần như là thông tin duy nhất để phân biệt. Còn khi di chuyển, gia tốc cơ thể và con quay đã đủ.")
+notes(s, "Khi che gia tốc toàn phần, F1 của lớp ngồi giảm từ 0,83 xuống 0,58 và lớp đứng từ 0,86 xuống 0,73. Lên cầu thang lại tăng nhẹ. Một giả thuyết là thành phần trọng trường cung cấp thông tin về hướng điện thoại khi người dùng ít chuyển động. Phép che ở đây tác động lên cả nhóm kênh.")
 
 # ====================================================================== 13. Lỗi
-s = new_slide("Ngồi và đứng là cặp khó nhất", "Phân tích lỗi")
+s = new_slide("Ngồi và đứng chiếm 62% lỗi của CNN-GRU", "Phân tích lỗi")
 picture(s, "f11_nham_lan_F", 0.6, 1.8, 4.9, 4.75)
 picture(s, "f14_vi_du_loi", 5.75, 1.8, 7.0, 2.75)
 rect(s, 5.75, 4.8, 3.35, 1.75, WHITE, LINE, MSO_SHAPE.ROUNDED_RECTANGLE, 0.06)
@@ -382,22 +391,18 @@ text(s, 5.95, 5.75, 3.0, 0.7, "cửa sổ đứng bị nhận là ngồi", 16, G
 rect(s, 9.4, 4.8, 3.35, 1.75, WHITE, LINE, MSO_SHAPE.ROUNDED_RECTANGLE, 0.06)
 text(s, 9.6, 4.9, 3.0, 0.9, "13,1%", 36, ORANGE, True)
 text(s, 9.6, 5.75, 3.0, 0.7, "cửa sổ ngồi bị nhận là đứng", 16, GREY)
-notes(s, "Ma trận nhầm lẫn của F, gộp ba seed, cho thấy cặp ngồi và đứng chiếm khoảng sáu phần mười số lỗi. Gần 16% cửa sổ đứng bị nhận là ngồi, và 13% theo chiều ngược lại. "
-         "Bên phải là một ví dụ cụ thể: hai cửa sổ đều có nhãn đứng. Cửa sổ bên trái bị hai trong ba seed nhận nhầm, cửa sổ bên phải được nhận đúng. "
-         "Cả hai gần như phẳng, chỉ khác mức của trục y và z. Nghĩa là khi người dùng đứng với điện thoại hơi nghiêng, tín hiệu trông rất giống lúc ngồi.")
+notes(s, "Ma trận gộp dự đoán của ba seed. Có 444 lượt nhầm giữa ngồi và đứng. Hai cửa sổ bên phải cùng có nhãn đứng. Dòng 305 bị dự đoán sai ở hai seed, dòng 1 đúng cả ba. Trục y và z có mức khác nhau. Cần dữ liệu bổ sung để xác nhận nguyên nhân.")
 
 # ====================================================================== 14. Theo người
-s = new_slide("Phần lớn lỗi đến từ 2 trong 9 người", "Kết quả theo từng người")
-picture(s, "f12_theo_nguoi", 0.6, 1.8, 8.6, 4.75)
-stat(s, 9.5, 1.8, 3.25, "63%", "lỗi của F thuộc người 9 và 10", ORANGE, 48, 16, 1.75)
-stat(s, 9.5, 3.75, 3.25, "20%", "số cửa sổ của hai người này", GREY, 48, 16, 1.75)
-text(s, 9.5, 5.7, 3.3, 0.9, "Người 10: F đạt 0,689, thấp hơn cả M1", 16, INK, italic=True)
-notes(s, "Điểm trung bình che đi một sự chênh lệch rất lớn giữa các người. F đạt gần tuyệt đối với người 12 và người 24, nhưng chỉ khoảng 0,7 với người 9 và người 10. "
-         "Hai người này chỉ chiếm 20% số cửa sổ nhưng chiếm 63% lỗi. Với người 10, M1 và thậm chí A2 còn cao hơn F. "
-         "Lỗi dồn vào một số ít người có cách đứng, ngồi khác với 16 người huấn luyện.")
+s = new_slide("Hai người chiếm 448 trong 715 lỗi của CNN-GRU", "Kết quả theo từng người")
+picture(s, "f17_loi_nguoi_9_10", 0.6, 1.8, 8.6, 4.75)
+stat(s, 9.5, 1.8, 3.25, "63%", "số lỗi thuộc người 9 và 10", ORANGE, 48, 16, 1.75)
+stat(s, 9.5, 3.75, 3.25, "20%", "số cửa sổ thuộc hai người này", GREY, 48, 16, 1.75)
+text(s, 9.5, 5.7, 3.3, 0.9, "Gộp 3 seed của F trên 2.947 cửa sổ.", 16, INK, italic=True)
+notes(s, "Hai người đóng góp 582 trong 2.947 cửa sổ kiểm tra. Ở người 9, 120 lượt đứng bị nhận thành ngồi. Ở người 10, ngoài 117 lỗi giữa ngồi và đứng, có 65 lượt lên cầu thang bị nhận thành xuống cầu thang. Mỗi cửa sổ được dự đoán ba lần. Nguồn số liệu là experiments/phan_tich_bo_sung/loi_theo_nguoi.csv.")
 
 # ====================================================================== 15. Chi phí
-s = new_slide("GRU chậm gấp 5 lần khi suy luận", "Chất lượng và chi phí")
+s = new_slide("CNN-GRU mất gấp 5 lần thời gian của CNN-GAP", "Chất lượng và chi phí")
 picture(s, "f13_chat_luong_do_tre", 0.6, 1.8, 7.9, 4.75)
 table(s, 8.8, 1.8, 3.95, [["Mô hình", "Trễ p50"], ["M0", "0,42 ms"], ["M1", "0,54 ms"], ["F", "2,14 ms"]],
       [1.75, 2.2], 20, highlight=3, row_h=0.6)
@@ -406,41 +411,69 @@ notes(s, "Về chi phí, F mất khoảng 2,1 mili giây cho một cửa sổ tr
          "2 mili giây cho một đoạn tín hiệu dài 2,56 giây thì vẫn rất nhanh. Nhưng với mức tăng Macro-F1 chưa ổn định, nếu tài nguyên hạn chế thì M0 vẫn là lựa chọn hợp lý.")
 
 # ====================================================================== 16. Độ ổn định
-s = new_slide("Kết quả có đứng vững không?", "Huấn luyện lại và kiểm chứng")
+s = new_slide("Bỏ gia tốc toàn phần làm giảm điểm ở cả hai đợt", "Huấn luyện lại và kiểm chứng")
 table(s, 0.6, 1.85, 7.9, [["Chênh lệch", "Đợt chính", "Seed dương", "Huấn luyện lại", "Seed dương"],
                           ["F − M0", "+0,014", "2/3", "+0,004", "3/3"],
                           ["F − M1", "+0,008", "2/3", "−0,002", "1/3"],
                           ["F − A1", "+0,021", "3/3", "+0,005", "1/3"],
                           ["F − A2", "+0,080", "3/3", "+0,089", "3/3"]],
       [1.55, 1.5, 1.45, 1.95, 1.45], 17, highlight=4, row_h=0.68)
-for i, (v, l) in enumerate((("15/15", "checkpoint khớp mã SHA-256 và cho lại đúng kết quả"), ("18/18", "unit test đạt"))):
+for i, (v, l) in enumerate((("45/45", "checkpoint khớp SHA-256. Cả 132.615 dự đoán đều khớp."), ("22/22", "kiểm thử đạt"))):
     stat(s, 8.85, 1.85 + i * 1.8, 3.9, v, l, TEAL, 40, 15, 1.6)
 rect(s, 0.6, 5.55, 12.15, 0.95, TEAL_XL, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.1)
-text(s, 0.9, 5.55, 11.6, 0.95, [[("Chỉ kết luận về gia tốc toàn phần giữ nguyên ", {"bold": True, "color": TEAL}),
-                                 "qua cả hai đợt"]], 20, INK, anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "Lượt huấn luyện chính chạy trên GPU nên không tất định hoàn toàn. Nhóm huấn luyện lại toàn bộ 27 lượt từ đầu để xem kết luận có đổi không. "
-         "Kết quả: chênh lệch với A2 giữ nguyên, khoảng 0,08 đến 0,09. Còn lợi thế so với M1 đổi dấu, và đóng góp của con quay gần như biến mất. "
-         "Ngoài ra, bạn Quân viết lại năm mô hình trong một tệp riêng theo đúng đề cương, nạp 15 checkpoint và tính lại kết quả, khớp hoàn toàn.")
+text(s, 0.9, 5.55, 11.6, 0.95, "F hơn A2 ở cả 3 seed trong hai đợt GPU. Chênh lệch giữa F và M1 đổi dấu.", 18, INK, anchor=MSO_ANCHOR.MIDDLE)
+notes(s, "Nhóm chạy lại 12 lượt dò và 15 lượt chính trên GPU. Chỉ F so với A2 đạt tiêu chí đăng ký ở cả hai đợt. Riêng bước kiểm chứng nạp 15 checkpoint chính, 25 checkpoint CPU và 5 checkpoint A3 bằng mô hình cài đặt độc lập. Tất cả 132.615 dự đoán khớp từng dòng. Cả 22 kiểm thử đều đạt.")
+
+# ====================================================================== 16b. Bổ sung CPU
+s = new_slide("F và M1 gần như ngang điểm qua 5 seed", "BỔ SUNG TRÊN CPU SAU KHI MỞ TẬP KIỂM TRA")
+table(s, 0.6, 1.85, 7.9, [["Chênh lệch", "Δ trung bình", "Bootstrap 95%", "Seed dương"],
+                          *[[f"F − {v_}", num(CMP["F-" + v_]["delta"], 3, True),
+                             f'[{num(CMP["F-" + v_]["lower95"], 3, True)}; {num(CMP["F-" + v_]["upper95"], 3, True)}]', pos("F-" + v_)]
+                            for v_ in ("M0", "M1", "A1", "A2")]],
+      [1.6, 1.9, 2.75, 1.65], 18, highlight=4, row_h=0.68)
+stat(s, 8.85, 1.85, 3.9, "30/30", "lượt CPU khớp trọng số khi chạy lại, gồm 5 lượt A3", TEAL, 32, 15, 1.6)
+stat(s, 8.85, 3.65, 3.9, "+0,0136", "F − A3 khi che gia tốc cơ thể, dương ở cả 5 seed", TEAL, 40, 15, 1.6)
+rect(s, 0.6, 5.55, 12.15, 0.95, TEAL_XL, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.1)
+text(s, 0.9, 5.55, 11.6, 0.95, "A3 là phân tích khám phá. Khoảng bootstrap 95% theo người của F − A3 từ +0,0020 đến +0,0262.", 18, INK, anchor=MSO_ANCHOR.MIDDLE)
+notes(s, "Sau khi mở test, nhóm chạy 25 lượt CPU với năm seed và trần 100 epoch. F và M1 chênh −0,0006. Cả A1 và A2 có một seed âm là 91. So sánh trong cùng log A2 cho thấy hai seed đạt đỉnh sau epoch 60. Khác biệt giữa các đợt còn liên quan đến môi trường và tập seed. Nhóm huấn luyện thêm A3, che gia tốc cơ thể, trên cùng năm seed. F đạt 0,9112 và A3 đạt 0,8976. F1 giảm nhiều nhất khi đi bộ, khoảng 0,0413. Cả 30 lượt CPU đã được chạy lại với mã băm trùng khớp. Xem experiments/ablation_a3/test/paired_bootstrap.csv.")
 
 # ====================================================================== 17. Demo
-s = new_slide("Ứng dụng minh họa", "Demo Streamlit")
-picture(s, "f15_demo", 0.6, 1.75, 5.2, 4.85)
-bullets(s, 6.3, 1.9, 6.4, 3.2, [
-    "Nhận một tệp CSV 128 dòng × 9 cột",
-    "Chuẩn hóa bằng tham số của tập huấn luyện",
-    "Trả về hoạt động dự đoán và điểm của 6 lớp",
-    [("Checkpoint M0 seed 91", {"bold": True}), ", chọn trước khi mở tập kiểm tra"]], 20)
-rect(s, 6.3, 5.2, 6.45, 1.4, WHITE, LINE, MSO_SHAPE.ROUNDED_RECTANGLE, 0.06)
-text(s, 6.55, 5.3, 6.0, 1.2, [[("Ví dụ: ", {"bold": True, "color": ORANGE}),
-                               "nhãn thật là đứng, mô hình đoán ngồi 0,61, đứng 0,35"]], 19, INK, anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "Nhóm làm một ứng dụng Streamlit nhỏ: người dùng tải lên một tệp CSV gồm một cửa sổ tín hiệu, ứng dụng chuẩn hóa, chạy mô hình và hiển thị hoạt động dự đoán cùng điểm của sáu lớp. "
-         "Ví dụ trên màn hình nhóm cố ý chọn một lỗi thật: nhãn là đứng nhưng mô hình đoán ngồi, đúng cặp nhầm lẫn phổ biến nhất mà nhóm vừa trình bày.")
+s = new_slide("Cùng một cửa sổ, hai mô hình dự đoán khác nhau", undefined)
+picture(s, "f15_demo", 0.6, 1.75, 7.8, 4.85)
+text(s, 8.66, 1.74, 4.1, 3.7, ["Tám mẫu xác thực và tùy chọn tải CSV 128 × 9.","Mẫu 4838 có nhãn thật là lên cầu thang.","CNN-GAP nhận đúng với điểm 49,7%. CNN-GRU chọn đi bộ với điểm 99,6%."], 18, INK)
+rect(s, 8.7, 5.5, 4.05, 1.1, WHITE, LINE, MSO_SHAPE.ROUNDED_RECTANGLE, 0.06)
+text(s, 8.82, 5.53, 3.8, 1.04, "Điểm softmax cao vẫn có thể đi kèm dự đoán sai.", 17, TEAL, True, anchor=MSO_ANCHOR.MIDDLE)
+notes(s, "Chọn dòng 4838 của người 23 trong tập xác thực. M0 seed 91 đã được chọn trước khi mở test. F seed 38 có điểm xác thực cao nhất trong các lượt F chính. Hai mô hình dùng cùng thống kê chuẩn hóa train. Thử tiếp dòng 4695, cả hai cùng đoán ngồi khi nhãn là đứng. Mẫu CSV riêng chỉ chứa tín hiệu. Video dự phòng nằm tại demo/Demo_Nhom20.mp4.")
+
+# ====================================================================== 17b. Baseline cổ điển
+s = new_slide("SVM trên 561 đặc trưng vẫn cao hơn F", "Bổ sung: baseline học máy cổ điển")
+table(s, 0.6, 1.85, 7.6, [["Mô hình", "Macro-F1 test", "Lỗi ngồi, đứng"],
+                          *[[n_, num(BL[m_]["test_macro_f1"]), BL[m_]["sit_stand_errors"]] for m_, n_ in
+                            (("LogReg", "Logistic Regression"), ("LinearSVM", "SVM tuyến tính"), ("RBF-SVM", "SVM RBF"))],
+                          ["F CNN-GRU, 3 seed", num(F_MAIN_TEST), "148"]],
+      [3.2, 2.3, 2.1], 19, highlight=2, row_h=0.66)
+stat(s, 8.6, 1.85, 4.15, num(float(BL["LinearSVM"]["test_macro_f1"]) - F_MAIN_TEST, 3, True), "SVM tuyến tính hơn F, cùng cách chia theo người", ORANGE, 44, 16, 1.6)
+text(s, 8.6, 3.65, 4.15, 1.75, "UCI cung cấp sẵn 561 đặc trưng, gồm cả góc giữa trọng trường và các trục điện thoại.", 17, INK)
+rect(s, 0.6, 5.55, 12.15, 0.95, TEAL_XL, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.1)
+text(s, 0.9, 5.55, 11.6, 0.95, [[("Chưa tính chi phí tạo đặc trưng: ", {"bold": True, "color": TEAL}),
+                                 "lọc tín hiệu và biến đổi Fourier do tác giả bộ dữ liệu làm sẵn"]], 19, INK, anchor=MSO_ANCHOR.MIDDLE)
+notes(s, "Cùng chia theo người, ba phương pháp cổ điển sử dụng 561 đặc trưng UCI tính sẵn. SVM tuyến tính đạt 0,9566, cao hơn F khoảng 0,0372. Có 74 lỗi ngồi và đứng so với trung bình 148 lỗi mỗi seed của F. Hai quy trình dùng đầu vào khác nhau. Độ trễ SVM chỉ tính bước phân loại. Xem experiments/baseline_co_dien/ket_qua_test.csv.")
+
+# ====================================================================== 17c. Saliency
+s = new_slide("Gia tốc toàn phần nổi bật ở ba tư thế tĩnh", "ĐỘ NHẠY CỦA CNN-GRU")
+picture(s, "f16_saliency", 0.6, 1.8, 8.7, 3.55)
+for i, (v, l, color) in enumerate((("87%", "saliency ở gia tốc toàn phần khi ngồi và khi đứng", TEAL),
+                                   ("54% và 53%", "ở 0,5 giây cuối khi ngồi và đứng, riêng gia tốc toàn phần", ORANGE))):
+    stat(s, 9.55, 1.8 + i * 1.85, 3.2, v, l, color, 28 if i else 40, 14, 1.7)
+text(s, 0.6, 5.6, 12.15, 0.9, "Tỷ trọng tính từ |gradient × đầu vào| của logit lớp thật. Với tư thế nằm, gia tốc toàn phần chiếm 97% tổng độ lớn này.",
+     18, INK)
+notes(s, "Nhóm dùng trị tuyệt đối của tích gradient và đầu vào cho logit lớp thật trên ba checkpoint F. Với ngồi, đứng và nằm, gia tốc toàn phần chiếm lần lượt 87%, 87% và 97% tổng saliency. Riêng trong nhóm kênh này, nửa giây cuối chiếm 54% khi ngồi và 53% khi đứng. Đây là chỉ báo độ nhạy cục bộ, chưa đủ để kết luận về quan hệ nhân quả hay độ dài bộ nhớ của GRU.")
 
 # ====================================================================== 18. Trả lời RQ
 s = new_slide("Trả lời các câu hỏi nghiên cứu", "Kết luận")
-ans = (("RQ1", "Chưa được ủng hộ", "F cao nhất nhưng thua ở seed 53, đổi dấu với M1 khi huấn luyện lại, chậm gấp 5 lần", GREY),
-       ("RQ2b", "Được ủng hộ", "Bỏ gia tốc toàn phần giảm 0,080 và 0,089 ở hai đợt, chủ yếu ở ngồi, đứng, nằm", TEAL),
-       ("RQ2a", "Đạt ở đợt chính, chưa ổn định", "Bỏ con quay giảm 0,021 ở đợt chính, chỉ còn 0,005 khi huấn luyện lại", ORANGE))
+ans = (("RQ1", "Chưa được ủng hộ", "F hơn M1 trung bình 0,0083 ở đợt chính. Chênh lệch dương ở 2 trong 3 seed.", GREY),
+       ("RQ2b", "Đạt ở hai đợt GPU", "Che gia tốc toàn phần làm giảm 0,064 đến 0,089 Macro-F1 qua ba đợt. Trên CPU, F hơn A2 ở 4/5 seed.", TEAL),
+       ("RQ2a", "Đạt ở đợt chính", "Che con quay làm giảm 0,0205 ở đợt chính và 0,0049 khi huấn luyện lại trên GPU.", ORANGE))
 for i, (k, v, d, c) in enumerate(ans):
     y = 1.85 + i * 1.5
     rect(s, 0.6, y, 12.15, 1.3, WHITE, LINE, MSO_SHAPE.ROUNDED_RECTANGLE, 0.06)
@@ -449,26 +482,22 @@ for i, (k, v, d, c) in enumerate(ans):
     rect(s, 2.35, y + 0.38, 3.75, 0.55, c, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.4)
     text(s, 2.35, y + 0.38, 3.75, 0.55, v, 16, WHITE, True, PP_ALIGN.CENTER, MSO_ANCHOR.MIDDLE)
     text(s, 6.35, y, 6.25, 1.3, d, 19, INK, anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "Tóm lại: câu hỏi về GRU chưa được ủng hộ. F có điểm trung bình cao nhất nhưng lợi thế không ổn định, trong khi chi phí tăng khoảng 5 lần. "
-         "Câu hỏi về gia tốc toàn phần được ủng hộ rõ, và có lời giải thích vật lý hợp lý. Con quay có dấu hiệu giúp nhận dạng đi bộ và lên cầu thang, nhưng mức đóng góp chưa xác định được với ba seed. "
-         "Phần cuối bạn Quân sẽ nói về hạn chế và kế hoạch đến hạn nộp.")
+notes(s, "RQ1 cần chênh lệch trung bình ít nhất 0,01 và dương cả ba seed ở cả hai đối chứng. Nhóm chưa đạt điều kiện đó. RQ2b cho mức giảm trung bình lớn nhất qua ba đợt. RQ2a đạt ở đợt chính nhưng dao động khi chạy lại. A3 chỉ có giá trị khám phá.")
 
 # ====================================================================== 19. Hạn chế và kế hoạch
-s = new_slide("Hạn chế và việc đến 18/12", "Hướng phát triển")
-for i, (h_, items, c) in enumerate((("HẠN CHẾ", ["Chỉ một cách chia, 5 người xác thực", "Huấn luyện GPU chưa tất định, 3 seed",
-                                                 "A2 có lượt chạm trần 60 epoch"], ORANGE),
-                                    ("SẼ LÀM THÊM", ["Huấn luyện lại tất định trên CPU", "Nới trần epoch cho A2",
-                                                     "Phân tích sâu các ca đứng bị nhận là ngồi"], TEAL))):
+s = new_slide("Hạn chế và hướng phát triển", "Hướng phát triển")
+for i, (h_, items, c) in enumerate((("HẠN CHẾ", ["Chỉ một cách chia, 5 người xác thực", "A2 không ổn định giữa các seed",
+                                                 "Chưa vượt SVM trên đặc trưng thủ công"], ORANGE),
+                                    ("HƯỚNG PHÁT TRIỂN", ["Đưa góc trọng trường vào CNN", "Thay trạng thái cuối GRU bằng attention",
+                                                          "Thử TCN, Transformer cùng quy mô"], TEAL))):
     x = 0.6 + i * 6.2
     rect(s, x, 1.85, 5.95, 3.5, WHITE, LINE, MSO_SHAPE.ROUNDED_RECTANGLE, 0.04)
     rect(s, x, 1.85, 5.95, 0.1, c)
     text(s, x + 0.35, 2.15, 5.3, 0.5, h_, 18, c, True)
     bullets(s, x + 0.35, 2.85, 5.3, 2.4, items, 22, gap=20)
-text(s, 0.6, 5.8, 12.15, 0.6, "Các thí nghiệm bổ sung được ghi rõ là chạy sau khi đã mở tập kiểm tra, không thay kết quả chính.",
+text(s, 0.6, 5.8, 12.15, 0.6, "Nhóm dùng các thí nghiệm bổ sung để kiểm tra độ ổn định sau khi đã mở tập kiểm tra.",
      18, GREY, italic=True)
-notes(s, "Đồ án còn một số hạn chế. Nhóm chỉ có một cách chia với năm người xác thực, nên việc chọn checkpoint còn nhiễu. Huấn luyện trên GPU chưa tất định. Và A2 có lượt chưa hội tụ hết. "
-         "Đến hạn 18/12, nhóm sẽ huấn luyện lại ở chế độ tất định trên CPU, chạy lại A2 với nhiều epoch hơn, và phân tích sâu các ca đứng bị nhận thành ngồi. "
-         "Những thí nghiệm này được ghi rõ là bổ sung, không thay thế kết quả đã chốt.")
+notes(s, "Tập xác thực chỉ có năm người. Cần đánh giá trên nhiều cách chia theo người và thử nghiệm ngoài vị trí đeo ở hông. Có thể bổ sung góc trọng trường, so sánh các cách tổng hợp chuỗi và thử TCN hoặc Transformer ở quy mô tương đương. Tham khảo báo cáo, mục 2.4 và 5.4.")
 
 # ====================================================================== 20. Cảm ơn
 s = new_slide(wave=False, number=False)
